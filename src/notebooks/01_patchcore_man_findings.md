@@ -1,7 +1,7 @@
 # Finding bad caps by learning only what good caps look like
 
 A beginner's explanation of the first experiment on the **man** cap design (`print-man-blob`).
-The code is in `01_patchcore_man_sketch.ipynb` in this folder. It follows the same structure: **Part 0** holds Steps A + B as one reusable function (`describe_tiles`), **Part 1** is PatchCore (Step C `build_bank`, Step D `check_caps`), and **Part 2** is the evaluation.
+The code is in `01_patchcore_caps.ipynb` in this folder. It follows the same steps: **Step A** `describe_tiles`, **Step B** `build_bank`, **Step C** `check_caps`, and **Step D**, the evaluation against the OK/NOK folders.
 
 ---
 
@@ -21,13 +21,11 @@ This setup is called **anomaly detection** or **one-class learning**. The good c
 
 ## 3. How the computer "looks" at a cap
 
-### Step A: Chop the image into small tiles (patches)
+### Step A: Cut the image into tiles and describe each tile
 
-The image is resized to 384 × 384 pixels and described as a **48 × 48 grid of small tiles** (2,304 tiles per cap). Each tile covers a little area of the cap: a bit of the face edge, a bit of the background texture, and so on.
+The image is resized to 384 × 384 pixels and split into a **48 × 48 grid of small tiles** (2,304 tiles per cap). Each tile covers a little area of the cap: a bit of the face edge, a bit of the background texture, and so on.
 
-### Step B: Describe each tile with numbers, using a pretrained network
-
-We don't train any neural network ourselves. We borrow one called **WideResNet-50** [2] that was already trained on millions of everyday photos (ImageNet [3]). That network learned general visual building blocks such as edges, corners, textures, dots and lines.
+To describe the tiles, we don't train any neural network ourselves. We borrow one called **WideResNet-50** [2] that was already trained on millions of everyday photos (ImageNet [3]). That network learned general visual building blocks such as edges, corners, textures, dots and lines.
 
 We feed the cap image through it and take out its internal "description" of every tile. This is a list of **1,536 numbers** per tile, called a **feature vector**. You can think of it as a fingerprint of what that tile looks like.
 
@@ -36,7 +34,7 @@ We feed the cap image through it and take out its internal "description" of ever
 
 Because the network is **frozen** (never changed), the same one can be reused for every cap design.
 
-### Step C: Build the "memory bank" of good tiles
+### Step B: Build the "memory bank" of good tiles
 
 We take the golden caps, collect the fingerprints of all their tiles, and store them. That is the **reference bank**. It is the computer's memory of what every normal part of a good cap looks like.
 
@@ -44,7 +42,7 @@ Storing every tile would be large and slow, so we keep the **10% most representa
 
 **No training happens here.** It is just "run the images through the network and save the result". For 54 caps, running them through the network took **0.4 s**. Picking the representative 10% took **14 s**, which is a one-off cost per design.
 
-### Step D: Check a new cap
+### Step C: Check a new cap
 
 For a new cap:
 
@@ -92,7 +90,7 @@ We set it **using only good caps**. We score a separate group of 27 good caps (t
 
 A higher tolerance means fewer good caps are thrown away (**false rejects**), but more bad caps slip through (**escapes**). There is no free lunch. The percentile picks the balance.
 
-## 6. How we checked it
+## 6. Step D: How we checked it
 
 The good caps were split so no cap does two jobs: **54** build the bank, **27** set the threshold, and **27** are kept for testing. All **471** bad caps are test only. Your OK/NOK folders are the ground truth.
 
