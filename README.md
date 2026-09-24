@@ -55,7 +55,11 @@ The base model turns pixels into patch features, a grid of vectors each describi
 
 Adding a cap design means collecting its golden caps and building one more bank. The base model is untouched.
 
-## Open Questions
+## Current Progress
 
-- How many golden caps per design, and how widely they must be sampled across shifts, ink batches and substrate lots.
-- What the camera can deliver beyond 8 bit RGB. Multiple illumination channels, higher bit depth, a print region mask and registration values would each reduce the number of golden caps needed.
+In the data directory I have manually sorted images that look OK and that look NOK similar to how an operator would. The good/bad in the filenames can be completely ignored it is fake information.
+
+I have prepared this readme file with the method in my opinion easiest to use for the operator and most likely to work.
+
+
+
