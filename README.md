@@ -22,7 +22,6 @@ Acceptable defects are set by example. If the operator judges a given smear ship
 
 - 5 to 10 ms inference per cap. The line runs roughly 1600 caps per minute.
 - Inference runs locally on a machine with a graphics card.
-- Rotation must be normalised. Caps arrive at arbitrary angles.
 
 ## Architecture
 
@@ -58,7 +57,5 @@ Adding a cap design means collecting its golden caps and building one more bank.
 
 ## Open Questions
 
-- Which backbone. Anti-aliased WideResNet-50 has the strongest published results for this method, DINOv3 ViT-S is worth benchmarking against it.
-- Resolution. The finer defects are a few pixels across at 641 x 641 and will be lost to naive downscaling.
 - How many golden caps per design, and how widely they must be sampled across shifts, ink batches and substrate lots.
 - What the camera can deliver beyond 8 bit RGB. Multiple illumination channels, higher bit depth, a print region mask and registration values would each reduce the number of golden caps needed.
