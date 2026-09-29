@@ -1,65 +1,64 @@
-# Operator Retraining Solution for IMD Vista
+# PatchCore cap inspection
 
-A retraining solution (MLOps) used by the operator of the vision system.
+One process for every cap design. The code lives once in `common/`; each design only adds its own data, bank and results.
 
-## Approach
-
-The model is trained on good caps only. Defects are not learned as a class. They are detected as deviation from the golden reference. This is a one-class (cold-start) setup.
-
-## Operator Sequence
-
-1. The operator starts the line.
-2. The first caps go by without inference.
-3. The operator pulls out the golden ones.
-4. The reference bank is built. This is a forward pass, not training.
-5. The model is deployed with a conservative threshold.
-6. The operator reviews only the caps scoring near the threshold. Confirmed good caps join the bank. Confirmed bad caps join the validation set.
-7. Steps 5 and 6 repeat until the review band is quiet and the escape rate on the held-out set is acceptable. The bank and threshold are then frozen and deployed.
-
-Acceptable defects are set by example. If the operator judges a given smear shippable, that cap enters the bank and anything worse than it is rejected. The threshold sets overall strictness. The exemplars shape what kind of deviation is tolerated.
-
-## Requirements
-
-- 5 to 10 ms inference per cap. The line runs roughly 1600 caps per minute.
-- Inference runs locally on a machine with a graphics card.
-
-## Architecture
-
-PatchCore is the method. It holds a frozen base model shared across every cap design, plus one reference bank per design. The two together form the inference model for that design.
+## Folder structure
 
 ```
-                           cap image
-                           |
-                           v
-    +---------------------------------------------+
-    |              PATCHCORE (method)             |
-    |                                             |
-    |         +-------------------------+         |
-    |         |        BASE MODEL       |         |
-    |         |         (frozen)        |         |
-    |         +-------------------------+         |
-    |                     |                       |
-    |                     v                       |
-    |         +-------------------------+         |
-    |         |        CAP DESIGN       |         |
-    |         |      reference bank     |         |
-    |         +-------------------------+         |
-    |                                             |
-    +---------------------------------------------+
-                           |
-                           v
-                    INFERENCE MODEL
+src/
+├── common/                           the process, the same for every design
+│   ├── patchcore.py                  the method
+│   ├── split_data.py                 splits a design's caps into train/ and validation/
+│   ├── build_bank.py                 builds a design's bank
+│   └── validation/
+│       ├── infer.py                  runs a bank on the validation caps, stores the heat maps
+│       ├── validate.py               OK/NOK from the heat maps at a threshold you type (terminal)
+│       ├── visualize.py              same, as a report in the browser
+│       └── report_template.html      the page visualize.py fills in
+├── banks/                            one bank file per design
+│   ├── man-blob_v1.pt
+│   ├── bear-detailed_v1.pt
+│   └── text-custom-font_v1.pt
+├── training-data/                    one folder per design
+│   └── man-blob/
+│       ├── split.csv                 which cap went where
+│       ├── train/OK/                 207 good caps: build the bank
+│       └── validation/OK, NOK/       68 good + 304 bad caps the bank never sees
+└── inferenced-results/               one folder per design
+    ├── man-blob/
+    │   ├── heatmaps.json             the raw heat map of every validation cap (the only inference output)
+    │   ├── img/                      each cap's image and heat map picture (visualize.py)
+    │   └── report.html               the list view in the browser (visualize.py)
+    ├── bear-detailed/                same, for the bear (41 train caps; 13 good + 179 bad in validation)
+    └── text-custom-font/             same, for the text cap (88 train caps; 29 good + 307 bad in validation)
 ```
 
-The base model turns pixels into patch features, a grid of vectors each describing a small region of the cap. The bank holds those features for the design's golden caps. An incoming cap is matched against the bank, giving a heat map of where it deviates and a score taken from the worst region.
+Each `report.html` has a switch at the top to the other designs' reports.
 
-Adding a cap design means collecting its golden caps and building one more bank. The base model is untouched.
+## How to run
 
-## Current Progress
+Set the design at the top of each script first: `DESIGN = 'man-blob'`, plus the bank file name in `build_bank.py` (`BANK_PATH`) and `infer.py` (`ACTIVE_BANK`). From the repo root, with `.venv` active:
 
-In the data directory I have manually sorted images that look OK and that look NOK similar to how an operator would. The good/bad in the filenames can be completely ignored it is fake information.
+```
+python src/common/split_data.py                 # 1. split the caps into training-data/<design>/
+python src/common/build_bank.py                 # 2. build banks/<design>_v1.pt (~10 min)
+python src/common/validation/infer.py           # 3. store the heat maps (~1 min, GPU)
+python src/common/validation/validate.py 1.87   # 4. OK/NOK at threshold 1.87 (seconds, no GPU)
+python src/common/validation/visualize.py 1.87  # 5. same, in the browser
+```
 
-I have prepared this readme file with the method in my opinion easiest to use for the operator and most likely to work.
+The images in `training-data`, the bank files and `inferenced-results` are not in git. After a fresh clone, run steps 1–3 to recreate them. Leave out the threshold in steps 4–5 to be asked for it.
 
+To add a design, e.g. the bear: set `DESIGN = 'bear-detailed'` (and a bank name like `bear-detailed_v1.pt`) and run the same steps. The source images come from `data/printed-metalic-caps/print-<design>`.
 
+## What each step does
 
+1. **Split (`split_data.py`)**: copies the design's caps from the repo's main `data` folder (left untouched) into `train/` (good caps only) and `validation/` (good and bad caps the bank never sees).
+2. **Build the bank (`build_bank.py`)**: only good caps are used, and no weights are trained.
+   - **2.1** PatchCore cuts every `train/` cap into tiles and describes every tile. The most representative 5% of tile descriptions (`CORESET_RATIO`) are kept as the **memory bank**: what good looks like.
+   - **2.2** The bank and the settings it was built with are saved in `banks/`. There is no threshold in it.
+3. **Heat maps (`infer.py`)**: each validation cap is cut into an 81 × 81 grid of tiles, and each tile gets its **distance** to the closest tile in the bank. That grid is the cap's **heat map**: where it looks unusual. The heat maps are stored in `inferenced-results/<design>/heatmaps.json` and nothing is decided yet. This is the only step after the build that needs the bank.
+4. **Decide (`validate.py`, `visualize.py`)**:
+   - **4.1 Distance per cap.** A cap's distance is the highest value on its heat map inside the cap: its most unusual spot.
+   - **4.2 Threshold.** The business choice, typed when running: any cap further than this distance is NOK.
+   - **4.3 Results.** `validate.py` prints AUROC and OK and NOK caps correct at the threshold and at nearby distances. `visualize.py` opens the list view in the browser, where the threshold can be typed or slid. Click a cap to see its image and heat map.

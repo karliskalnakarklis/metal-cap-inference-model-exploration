@@ -1,0 +1,36 @@
+"""Build one cap design's memory bank from all good caps in src/training-data/<DESIGN>/train.
+
+Writes BANK_PATH (the bank + the settings it was built with). No weights are trained; the bank is a
+forward pass through a frozen network. The OK/NOK threshold is not part of the bank: it is a business
+choice made later on the distances (see validation/).
+Run:  python src/common/build_bank.py      (set DESIGN and BANK_PATH below first)
+"""
+import time
+from datetime import datetime
+from pathlib import Path
+
+from patchcore import PatchCore, list_images
+
+DESIGN = 'man-blob'
+SRC = Path(__file__).resolve().parents[1]
+BANK_PATH = SRC / 'banks' / 'man-blob_v1.pt'
+CORESET_RATIO = 0.05   # keep 5% of all tiles in the bank (common default is 10%)
+
+
+def main():
+    model = PatchCore({'coreset_ratio': CORESET_RATIO})
+    golden = list_images(SRC / 'training-data' / DESIGN / 'train' / 'OK')
+
+    t0 = time.perf_counter()
+    model.build_bank(golden)
+    print(f'memory bank: {tuple(model.bank.shape)} from {len(golden)} {DESIGN} caps in {time.perf_counter() - t0:.1f} s')
+
+    model.save(BANK_PATH,
+               design=DESIGN,
+               train_files=[f.name for f in golden],
+               built=datetime.now().isoformat(timespec='seconds'))
+    print(f'saved:       {BANK_PATH.relative_to(SRC)}')
+
+
+if __name__ == '__main__':
+    main()

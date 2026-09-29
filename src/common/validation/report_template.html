@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Validation Report</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f7; --surface: #fcfcfb; --ink: #0b0b0b; --ink-2: #52514e; --muted: #898781;
+  --grid: #e1e0d9; --border: rgba(11,11,11,0.10); --right: #006300; --wrong: #d03b3b;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --page: #0d0d0d; --surface: #1a1a19; --ink: #ffffff; --ink-2: #c3c2b7; --muted: #898781;
+    --grid: #2c2c2a; --border: rgba(255,255,255,0.10); --right: #0ca30c; --wrong: #e66767;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0d0d0d; --surface: #1a1a19; --ink: #ffffff; --ink-2: #c3c2b7; --muted: #898781;
+  --grid: #2c2c2a; --border: rgba(255,255,255,0.10); --right: #0ca30c; --wrong: #e66767;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1000px; margin: 0 auto; padding: 24px 16px 64px; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+.sub { color: var(--ink-2); margin: 0 0 20px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 20px; }
+.tile { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+.tile .label { color: var(--ink-2); font-size: 13px; }
+.tile .value { font-size: 26px; font-weight: 600; }
+.tile .note { color: var(--muted); font-size: 12px; }
+button, a.pill { font: inherit; text-decoration: none; color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 4px 12px; cursor: pointer; }
+button:hover, a.pill:hover { background: var(--grid); }
+button.on, a.pill.on { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+.slider { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; color: var(--ink-2); }
+.slider input[type=range] { flex: 1; min-width: 200px; accent-color: var(--ink); }
+.slider input[type=number] { width: 6em; font: inherit; font-variant-numeric: tabular-nums; color: var(--ink); background: var(--page); border: 1px solid var(--border); border-radius: 6px; padding: 3px 6px; }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+#chips { flex-wrap: nowrap; }
+#chips button { flex: 1; padding: 4px 12px; font-weight: 600; }
+.list { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 8px 14px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th { color: var(--ink-2); font-weight: 600; font-size: 13px; }
+td.num, th.num { text-align: right; }
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: var(--grid); }
+tbody tr:last-child td { border-bottom: 0; }
+.file { color: var(--ink-2); font-size: 12px; }
+.dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: middle; }
+.dot.right { background: var(--right); }
+.dot.wrong { background: var(--wrong); }
+.empty { color: var(--muted); padding: 14px; margin: 0; }
+dialog { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--ink); padding: 16px; max-width: min(1000px, 96vw); }
+dialog::backdrop { background: rgba(0,0,0,.6); }
+dialog .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+dialog img { width: 100%; border-radius: 8px; display: block; }
+dialog .head { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; margin-bottom: 10px; }
+.help { color: var(--ink-2); font-size: 13px; margin: 8px 0 0; }
+@media (max-width: 600px) { dialog .pair { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <nav class="chips" id="designs" aria-label="Design"></nav>
+  <h1 id="title">Validation report</h1>
+  <p class="sub" id="sub"></p>
+  <div class="tiles" id="tiles"></div>
+  <div class="slider">
+    <label for="thr">Threshold (distance)</label>
+    <input type="number" id="thrtext" step="0.01" aria-label="Threshold distance">
+    <input type="range" id="thr" aria-label="Threshold slider">
+    <button id="reset">Reset</button>
+  </div>
+  <div class="chips" id="chips"></div>
+  <div class="list" id="list"></div>
+</main>
+
+<dialog id="dlg">
+  <div class="head"><strong id="dlg-title"></strong><button id="dlg-close">Close</button></div>
+  <div class="pair"><img id="dlg-img" alt="cap image"><img id="dlg-heat" alt="cap with heat map"></div>
+  <p class="help">Right: orange marks where the cap is far from anything in the bank. A white ring is centred on each spot further than the threshold typed when running (not the slider); a cap with no such spot gets one ring on its worst spot, which gives the cap its distance.</p>
+  <p class="help" id="dlg-file"></p>
+</dialog>
+
+<script>
+const D = __DATA__;
+let thr = D.threshold;
+const fmt = x => x.toFixed(2);
+const pct = (a, b) => Math.round(100 * a / b) + '%';
+const good = D.caps.filter(c => c.label === 'OK');
+const bad = D.caps.filter(c => c.label === 'NOK');
+let view = 'ok';
+
+document.getElementById('title').textContent = `Validation report · ${D.design}`;
+document.title = `${D.design} · Validation Report`;
+document.getElementById('designs').innerHTML = D.designs.map(d =>
+  `<a class="pill${d === D.design ? ' on' : ''}" href="../${d}/report.html">${d}</a>`).join('');
+document.getElementById('sub').textContent =
+  `${D.bank} · built ${D.built.replace('T', ' ')} · ${D.tiles.toLocaleString()} tiles in bank · ${good.length} OK + ${bad.length} NOK validation caps (never seen by the bank)`;
+
+function render() {
+  D.caps.forEach(c => { c.verdict = c.score > thr ? 'NOK' : 'OK'; c.correct = c.verdict === c.label; });
+  const okWrong = good.filter(c => !c.correct), nokWrong = bad.filter(c => !c.correct);
+  if (document.activeElement !== thrText) thrText.value = fmt(thr);
+  document.getElementById('tiles').innerHTML = [
+    ['AUROC', D.auroc.toFixed(3), 'chance a NOK cap is further than an OK one'],
+    ['Threshold', fmt(thr), thr === D.threshold ? 'distance · as typed when running' : `changed here · typed ${fmt(D.threshold)}`],
+    ['OK caps correct', `${good.length - okWrong.length}/${good.length}`, `${pct(good.length - okWrong.length, good.length)} · ${okWrong.length} not correct`],
+    ['NOK caps correct', `${bad.length - nokWrong.length}/${bad.length}`, `${pct(bad.length - nokWrong.length, bad.length)} · ${nokWrong.length} not correct`],
+  ].map(([l, v, n]) => `<div class="tile"><div class="label">${l}</div><div class="value">${v}</div><div class="note">${n}</div></div>`).join('');
+
+  // hardest cases first: OK caps by highest distance, NOK caps by lowest
+  const byDesc = (a, b) => b.score - a.score, byAsc = (a, b) => a.score - b.score;
+  const views = {
+    ok: ['OK', [...good].sort(byDesc)],
+    nok: ['NOK', [...bad].sort(byAsc)],
+  };
+  document.getElementById('chips').innerHTML = Object.entries(views).map(([k, [name, list]]) =>
+    `<button data-k="${k}" class="${k === view ? 'on' : ''}">${name} (${list.length})</button>`).join('');
+  document.querySelectorAll('#chips button').forEach(b => b.onclick = () => { view = b.dataset.k; render(); });
+  const list = views[view][1];
+  const el = document.getElementById('list');
+  if (!list.length) { el.innerHTML = '<p class="empty">None.</p>'; return; }
+  el.innerHTML = `<table><thead><tr><th>#</th><th>Folder</th><th class="num">Distance</th><th>Verdict</th><th>File</th></tr></thead><tbody>` +
+    list.map(c => `<tr data-i="${D.caps.indexOf(c)}"><td>${c.name.slice(0, 4)}</td><td>${c.label}</td><td class="num">${fmt(c.score)}</td>
+      <td><span class="dot ${c.correct ? 'right' : 'wrong'}" role="img" aria-label="${c.correct ? 'correct' : 'not correct'}" title="${c.correct ? 'correct' : 'not correct'}"></span></td><td class="file">${c.name}</td></tr>`).join('') +
+    '</tbody></table>';
+  el.querySelectorAll('tbody tr').forEach(tr => tr.onclick = () => open(D.caps[+tr.dataset.i]));
+}
+
+const slider = document.getElementById('thr');
+const thrText = document.getElementById('thrtext');
+const scores = D.caps.map(c => c.score);
+slider.min = Math.floor(Math.min(...scores) * 100) / 100;
+slider.max = Math.ceil(Math.max(...scores) * 100) / 100;
+slider.step = 0.01;
+slider.value = thr;
+slider.oninput = () => { thr = +slider.value; render(); };
+thrText.oninput = () => { const v = parseFloat(thrText.value); if (!isNaN(v)) { thr = v; slider.value = v; render(); } };
+document.getElementById('reset').onclick = () => { thr = D.threshold; slider.value = thr; thrText.value = fmt(thr); render(); };
+
+const dlg = document.getElementById('dlg');
+function open(c) {
+  document.getElementById('dlg-title').textContent =
+    `${c.label} cap ${c.name.slice(0, 4)} · distance ${fmt(c.score)} · verdict ${c.verdict} · ${c.correct ? 'correct' : 'not correct'}`;
+  document.getElementById('dlg-img').src = c.img;
+  document.getElementById('dlg-heat').src = c.heat;
+  document.getElementById('dlg-file').textContent = c.name;
+  dlg.showModal();
+}
+document.getElementById('dlg-close').onclick = () => dlg.close();
+dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+render();
+</script>
+</body>
+</html>

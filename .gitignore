@@ -1,1 +1,12 @@
 .venv/
+
+# split copies of the images (rebuild with src/common/split_data.py)
+src/training-data/*/train/
+src/training-data/*/validation/
+__pycache__/
+
+# bank files are large (~400 MB); rebuild with src/common/build_bank.py
+src/banks/*.pt
+
+# inference results: heat maps, images, report (rebuild with src/common/validation/infer.py + visualize.py)
+src/inferenced-results/
