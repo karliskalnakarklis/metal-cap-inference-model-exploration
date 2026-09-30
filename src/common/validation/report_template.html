@@ -133,8 +133,9 @@ function render() {
   const list = views[view][1];
   const el = document.getElementById('list');
   if (!list.length) { el.innerHTML = '<p class="empty">None.</p>'; return; }
-  el.innerHTML = `<table><thead><tr><th>Folder</th><th>Defect</th><th class="num">Distance</th><th>Verdict</th><th>File</th></tr></thead><tbody>` +
-    list.map(c => `<tr data-i="${D.caps.indexOf(c)}"><td>${c.label}</td><td>${c.defect || ''}</td><td class="num">${fmt(c.score)}</td>
+  const showDefect = view !== 'ok';   // OK caps have no defect class
+  el.innerHTML = `<table><thead><tr><th>Folder</th>${showDefect ? '<th>Defect</th>' : ''}<th class="num">Distance</th><th>Verdict</th><th>File</th></tr></thead><tbody>` +
+    list.map(c => `<tr data-i="${D.caps.indexOf(c)}"><td>${c.label}</td>${showDefect ? `<td>${c.defect || ''}</td>` : ''}<td class="num">${fmt(c.score)}</td>
       <td><span class="dot ${c.correct ? 'right' : 'wrong'}" role="img" aria-label="${c.correct ? 'correct' : 'not correct'}" title="${c.correct ? 'correct' : 'not correct'}"></span></td><td class="file">${c.name}</td></tr>`).join('') +
     '</tbody></table>';
   el.querySelectorAll('tbody tr').forEach(tr => tr.onclick = () => open(D.caps[+tr.dataset.i]));

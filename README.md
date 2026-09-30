@@ -69,7 +69,7 @@ python src/common/validation/visualize.py 1.87  # 5. same, in the browser
 
 The images in `training-data`, the bank files and `inferenced-results` are not in git. After a fresh clone, run steps 1–3 to recreate them. Leave out the threshold in steps 4–5 to be asked for it.
 
-To add a design, e.g. the bear: set `DESIGN = 'bear-detailed'` (and a bank name like `bear-detailed_v1.pt`) and run the same steps. The source images come from `data/printed-metalic-caps/print-<design>`. The bad caps are sorted into one folder per defect class under `NOK/`. `split_data.py` copies every class into `validation/NOK/<defect class>/`, and the reports show NOK caps correct per class.
+To add a design, e.g. the bear: set `DESIGN = 'bear-detailed'` (and a bank name like `bear-detailed_v1.pt`) and run the same steps. The source images come from `data/printed-metalic-caps/print-<design>`. The bad caps are sorted into one folder per defect class under `NOK/`. Files are named `print-<design>-001.png` in `OK/` and `print-<design>-<defect class>-001.png` in `NOK/`, e.g. `print-text-custom-font-smudge-scratch-001.png`. `split_data.py` copies every class into `validation/NOK/<defect class>/`, and the reports show NOK caps correct per class.
 
 ## What each step does
 
