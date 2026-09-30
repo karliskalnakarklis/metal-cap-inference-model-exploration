@@ -58,14 +58,14 @@ def main():
     lo, hi = np.percentile(d, [10, 90])   # same heat colour scale for every cap
 
     caps = []
-    for i, (name, folder, path) in enumerate(zip(res['files'], res['folders'], res['paths'])):
-        stem = f'{folder}_{name[:4]}'
+    for i, (name, folder, defect, path) in enumerate(zip(res['files'], res['folders'], res['defects'], res['paths'])):
+        stem = f'{folder}_{Path(name).stem}'
         heat = full_heatmaps(res['heatmaps'][i:i + 1], info['config'])[0]
         heat = np.asarray(Image.fromarray(heat).resize((IMG_PX, IMG_PX), Image.BILINEAR))
         img = np.asarray(Image.open(SRC / path).convert('RGB').resize((IMG_PX, IMG_PX), Image.BILINEAR)).astype(float)
         Image.fromarray(img.astype(np.uint8)).save(OUT / 'img' / f'{stem}.jpg', quality=85)
         overlay(img, heat, mask, lo, hi, threshold).save(OUT / 'img' / f'{stem}_heat.jpg', quality=85)
-        caps.append({'name': str(name), 'label': str(folder), 'score': round(float(d[i]), 4),
+        caps.append({'name': str(name), 'label': str(folder), 'defect': str(defect), 'score': round(float(d[i]), 4),
                      'img': f'img/{stem}.jpg', 'heat': f'img/{stem}_heat.jpg'})
         print(f'images: {i + 1}/{len(d)}', end='\r')
     print()

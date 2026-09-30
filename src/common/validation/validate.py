@@ -15,7 +15,7 @@ SRC = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SRC / 'common'))
 from patchcore import cap_distances  # noqa: E402
 
-DESIGN = 'man-blob'
+DESIGN = 'text-custom-font'
 RESULTS = SRC / 'inferenced-results' / DESIGN / 'heatmaps.json'
 
 
@@ -25,6 +25,7 @@ def load_results():
     caps, info = r['caps'], r['info']
     heatmaps = np.array([c['heatmap'] for c in caps], dtype=np.float32)
     return {'files': np.array([c['file'] for c in caps]), 'folders': np.array([c['folder'] for c in caps]),
+            'defects': np.array([c.get('defect', '') for c in caps]),
             'paths': [c['path'] for c in caps], 'heatmaps': heatmaps,
             'info': info, 'distances': cap_distances(heatmaps, info['config'])}
 
@@ -46,7 +47,11 @@ def main():
     a, b = (s_ok <= threshold).sum(), (s_nok > threshold).sum()
     print(f'at threshold {threshold:.2f}:')
     print(f'  OK caps correct   {a}/{len(s_ok)} ({a / len(s_ok):.0%})')
-    print(f'  NOK caps correct  {b}/{len(s_nok)} ({b / len(s_nok):.0%})\n')
+    print(f'  NOK caps correct  {b}/{len(s_nok)} ({b / len(s_nok):.0%})')
+    for defect in dict.fromkeys(res['defects'][is_nok]):   # per defect class, in stored order
+        s = d[res['defects'] == defect]
+        print(f'    {defect:22s}{(s > threshold).sum():>4d}/{len(s)} ({(s > threshold).mean():.0%})')
+    print()
 
     print(f'nearby:  {"threshold":>9s}  {"OK correct":>15s}  {"NOK correct":>16s}')
     for t in threshold + np.arange(-0.3, 0.31, 0.1):

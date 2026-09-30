@@ -39,8 +39,7 @@ button.on, a.pill.on { background: var(--ink); color: var(--surface); border-col
 .slider input[type=range] { flex: 1; min-width: 200px; accent-color: var(--ink); }
 .slider input[type=number] { width: 6em; font: inherit; font-variant-numeric: tabular-nums; color: var(--ink); background: var(--page); border: 1px solid var(--border); border-radius: 6px; padding: 3px 6px; }
 .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
-#chips { flex-wrap: nowrap; }
-#chips button { flex: 1; padding: 4px 12px; font-weight: 600; }
+#chips button { flex: 1; padding: 4px 12px; font-weight: 600; white-space: nowrap; }
 .list { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 th, td { text-align: left; padding: 8px 14px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
@@ -60,6 +59,8 @@ dialog .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 dialog img { width: 100%; border-radius: 8px; display: block; }
 dialog .head { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; margin-bottom: 10px; }
 .help { color: var(--ink-2); font-size: 13px; margin: 8px 0 0; }
+#byclass { margin: -8px 0 16px; }
+#byclass:empty { display: none; }
 @media (max-width: 600px) { dialog .pair { grid-template-columns: 1fr; } }
 </style>
 </head>
@@ -69,6 +70,7 @@ dialog .head { display: flex; justify-content: space-between; gap: 12px; align-i
   <h1 id="title">Validation report</h1>
   <p class="sub" id="sub"></p>
   <div class="tiles" id="tiles"></div>
+  <p class="help" id="byclass"></p>
   <div class="slider">
     <label for="thr">Threshold (distance)</label>
     <input type="number" id="thrtext" step="0.01" aria-label="Threshold distance">
@@ -93,6 +95,8 @@ const fmt = x => x.toFixed(2);
 const pct = (a, b) => Math.round(100 * a / b) + '%';
 const good = D.caps.filter(c => c.label === 'OK');
 const bad = D.caps.filter(c => c.label === 'NOK');
+const classes = [...new Set(bad.map(c => c.defect || 'NOK'))];   // defect classes, in stored order
+const ofClass = k => bad.filter(c => (c.defect || 'NOK') === k);
 let view = 'ok';
 
 document.getElementById('title').textContent = `Validation report · ${D.design}`;
@@ -100,7 +104,8 @@ document.title = `${D.design} · Validation Report`;
 document.getElementById('designs').innerHTML = D.designs.map(d =>
   `<a class="pill${d === D.design ? ' on' : ''}" href="../${d}/report.html">${d}</a>`).join('');
 document.getElementById('sub').textContent =
-  `${D.bank} · built ${D.built.replace('T', ' ')} · ${D.tiles.toLocaleString()} tiles in bank · ${good.length} OK + ${bad.length} NOK validation caps (never seen by the bank)`;
+  `${D.bank} · built ${D.built.replace('T', ' ')} · ${D.tiles.toLocaleString()} tiles in bank · ${good.length} OK + ${bad.length} NOK validation caps (never seen by the bank)` +
+  (classes.length > 1 ? ` · NOK: ${classes.map(k => `${ofClass(k).length} ${k}`).join(', ')}` : '');
 
 function render() {
   D.caps.forEach(c => { c.verdict = c.score > thr ? 'NOK' : 'OK'; c.correct = c.verdict === c.label; });
@@ -112,21 +117,24 @@ function render() {
     ['OK caps correct', `${good.length - okWrong.length}/${good.length}`, `${pct(good.length - okWrong.length, good.length)} · ${okWrong.length} not correct`],
     ['NOK caps correct', `${bad.length - nokWrong.length}/${bad.length}`, `${pct(bad.length - nokWrong.length, bad.length)} · ${nokWrong.length} not correct`],
   ].map(([l, v, n]) => `<div class="tile"><div class="label">${l}</div><div class="value">${v}</div><div class="note">${n}</div></div>`).join('');
+  document.getElementById('byclass').textContent = classes.length > 1 ? 'NOK caps correct per defect class: ' +
+    classes.map(k => { const l = ofClass(k), r = l.filter(c => c.correct).length; return `${k} ${r}/${l.length} (${pct(r, l.length)})`; }).join(' · ') : '';
 
   // hardest cases first: OK caps by highest distance, NOK caps by lowest
   const byDesc = (a, b) => b.score - a.score, byAsc = (a, b) => a.score - b.score;
   const views = {
     ok: ['OK', [...good].sort(byDesc)],
-    nok: ['NOK', [...bad].sort(byAsc)],
+    nok: [classes.length > 1 ? 'NOK · all' : 'NOK', [...bad].sort(byAsc)],
   };
+  if (classes.length > 1) classes.forEach(k => { views['d:' + k] = [k, ofClass(k).sort(byAsc)]; });
   document.getElementById('chips').innerHTML = Object.entries(views).map(([k, [name, list]]) =>
     `<button data-k="${k}" class="${k === view ? 'on' : ''}">${name} (${list.length})</button>`).join('');
   document.querySelectorAll('#chips button').forEach(b => b.onclick = () => { view = b.dataset.k; render(); });
   const list = views[view][1];
   const el = document.getElementById('list');
   if (!list.length) { el.innerHTML = '<p class="empty">None.</p>'; return; }
-  el.innerHTML = `<table><thead><tr><th>#</th><th>Folder</th><th class="num">Distance</th><th>Verdict</th><th>File</th></tr></thead><tbody>` +
-    list.map(c => `<tr data-i="${D.caps.indexOf(c)}"><td>${c.name.slice(0, 4)}</td><td>${c.label}</td><td class="num">${fmt(c.score)}</td>
+  el.innerHTML = `<table><thead><tr><th>Folder</th><th>Defect</th><th class="num">Distance</th><th>Verdict</th><th>File</th></tr></thead><tbody>` +
+    list.map(c => `<tr data-i="${D.caps.indexOf(c)}"><td>${c.label}</td><td>${c.defect || ''}</td><td class="num">${fmt(c.score)}</td>
       <td><span class="dot ${c.correct ? 'right' : 'wrong'}" role="img" aria-label="${c.correct ? 'correct' : 'not correct'}" title="${c.correct ? 'correct' : 'not correct'}"></span></td><td class="file">${c.name}</td></tr>`).join('') +
     '</tbody></table>';
   el.querySelectorAll('tbody tr').forEach(tr => tr.onclick = () => open(D.caps[+tr.dataset.i]));
@@ -146,7 +154,7 @@ document.getElementById('reset').onclick = () => { thr = D.threshold; slider.val
 const dlg = document.getElementById('dlg');
 function open(c) {
   document.getElementById('dlg-title').textContent =
-    `${c.label} cap ${c.name.slice(0, 4)} · distance ${fmt(c.score)} · verdict ${c.verdict} · ${c.correct ? 'correct' : 'not correct'}`;
+    `${c.label}${c.defect ? ' · ' + c.defect : ''} · distance ${fmt(c.score)} · verdict ${c.verdict} · ${c.correct ? 'correct' : 'not correct'}`;
   document.getElementById('dlg-img').src = c.img;
   document.getElementById('dlg-heat').src = c.heat;
   document.getElementById('dlg-file').textContent = c.name;

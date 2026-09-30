@@ -5,32 +5,52 @@ One process for every cap design. The code lives once in `common/`; each design 
 ## Folder structure
 
 ```
-src/
-├── common/                           the process, the same for every design
-│   ├── patchcore.py                  the method
-│   ├── split_data.py                 splits a design's caps into train/ and validation/
-│   ├── build_bank.py                 builds a design's bank
-│   └── validation/
-│       ├── infer.py                  runs a bank on the validation caps, stores the heat maps
-│       ├── validate.py               OK/NOK from the heat maps at a threshold you type (terminal)
-│       ├── visualize.py              same, as a report in the browser
-│       └── report_template.html      the page visualize.py fills in
-├── banks/                            one bank file per design
-│   ├── man-blob_v1.pt
-│   ├── bear-detailed_v1.pt
-│   └── text-custom-font_v1.pt
-├── training-data/                    one folder per design
-│   └── man-blob/
-│       ├── split.csv                 which cap went where
-│       ├── train/OK/                 207 good caps: build the bank
-│       └── validation/OK, NOK/       68 good + 304 bad caps the bank never sees
-└── inferenced-results/               one folder per design
-    ├── man-blob/
-    │   ├── heatmaps.json             the raw heat map of every validation cap (the only inference output)
-    │   ├── img/                      each cap's image and heat map picture (visualize.py)
-    │   └── report.html               the list view in the browser (visualize.py)
-    ├── bear-detailed/                same, for the bear (41 train caps; 13 good + 179 bad in validation)
-    └── text-custom-font/             same, for the text cap (88 train caps; 29 good + 307 bad in validation)
+metal-cap-inference-model-exploration/
+├── README.md                             this file
+├── OVERVIEW.md                           background: the task and the data
+├── data/                                 the manually sorted source images (read-only for the code)
+│   └── printed-metalic-caps/
+│       ├── print-man-blob/
+│       │   ├── OK/                       good caps
+│       │   └── NOK/
+│       │       └── smudge-scratch/       scratches, dark spots, blob- or line-like marks
+│       ├── print-bear-detailed/
+│       │   ├── OK/                       good caps
+│       │   └── NOK/
+│       │       └── smudge-scratch/       scratches, dark spots, blob- or line-like marks
+│       └── print-text-custom-font/
+│           ├── OK/                       good caps
+│           └── NOK/
+│               ├── smudge-scratch/       scratches, dark spots, blob- or line-like marks
+│               ├── over-print/           extra print, e.g. a line printed on past where it should end
+│               ├── missing-print/        part of the print faded out
+│               └── distorted-stretched/  letters stretched or distorted by the print machine
+└── src/                                  the code and everything it produces
+    ├── common/                           the process, the same for every design
+    │   ├── patchcore.py                  the method
+    │   ├── split_data.py                 splits a design's caps into train/ and validation/
+    │   ├── build_bank.py                 builds a design's bank
+    │   └── validation/
+    │       ├── infer.py                  runs a bank on the validation caps, stores the heat maps
+    │       ├── validate.py               OK/NOK from the heat maps at a threshold you type (terminal)
+    │       ├── visualize.py              same, as a report in the browser
+    │       └── report_template.html      the page visualize.py fills in
+    ├── banks/                            one bank file per design
+    │   ├── man-blob_v1.pt
+    │   ├── bear-detailed_v1.pt
+    │   └── text-custom-font_v1.pt
+    ├── training-data/                    one folder per design
+    │   └── man-blob/
+    │       ├── split.csv                 which cap went where
+    │       ├── train/OK/                 good caps: build the bank
+    │       └── validation/               good + bad caps the bank never sees: OK/ and NOK/<defect class>/
+    └── inferenced-results/               one folder per design
+        ├── man-blob/
+        │   ├── heatmaps.json             the raw heat map of every validation cap (the only inference output)
+        │   ├── img/                      each cap's image and heat map picture (visualize.py)
+        │   └── report.html               the list view in the browser (visualize.py)
+        ├── bear-detailed/                same, for the bear
+        └── text-custom-font/             same, for the text cap
 ```
 
 Each `report.html` has a switch at the top to the other designs' reports.
@@ -49,7 +69,7 @@ python src/common/validation/visualize.py 1.87  # 5. same, in the browser
 
 The images in `training-data`, the bank files and `inferenced-results` are not in git. After a fresh clone, run steps 1–3 to recreate them. Leave out the threshold in steps 4–5 to be asked for it.
 
-To add a design, e.g. the bear: set `DESIGN = 'bear-detailed'` (and a bank name like `bear-detailed_v1.pt`) and run the same steps. The source images come from `data/printed-metalic-caps/print-<design>`.
+To add a design, e.g. the bear: set `DESIGN = 'bear-detailed'` (and a bank name like `bear-detailed_v1.pt`) and run the same steps. The source images come from `data/printed-metalic-caps/print-<design>`. The bad caps are sorted into one folder per defect class under `NOK/`. `split_data.py` copies every class into `validation/NOK/<defect class>/`, and the reports show NOK caps correct per class.
 
 ## What each step does
 

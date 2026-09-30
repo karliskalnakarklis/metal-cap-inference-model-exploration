@@ -11,9 +11,9 @@ from pathlib import Path
 
 from patchcore import PatchCore, list_images
 
-DESIGN = 'man-blob'
+DESIGN = 'text-custom-font'
 SRC = Path(__file__).resolve().parents[1]
-BANK_PATH = SRC / 'banks' / 'man-blob_v1.pt'
+BANK_PATH = SRC / 'banks' / 'text-custom-font_v1.pt'
 CORESET_RATIO = 0.05   # keep 5% of all tiles in the bank (common default is 10%)
 
 
