@@ -55,6 +55,25 @@ metal-cap-inference-model-exploration/
 
 Each `report.html` has a switch at the top to the other designs' reports.
 
+## What each step does
+
+```
+┌────────────────┐    ┌────────────────┐    ┌────────────────┐    ┌────────────────┐
+│ 1. Split       │    │ 2. Build bank  │    │ 3. Heat maps   │    │ 4. Decide      │
+│                │───►│                │───►│                │───►│                │
+│ train: good    │    │ good caps only │    │ distance of    │    │ max distance   │
+│ validation:    │    │ → tiles of     │    │ each tile to   │    │ > threshold?   │
+│ good + bad     │    │   "good"       │    │ nearest good   │    │ → NOK          │
+└────────────────┘    └────────────────┘    └────────────────┘    └────────────────┘
+  split_data.py         build_bank.py         infer.py              validate.py
+                                                                    visualize.py
+```
+
+1. **Split**: copy the caps into `train/` (good only) and `validation/` (good and bad, never seen by the bank).
+2. **Build the bank**: cut every good cap into small tiles, describe each tile, and keep the most representative 5% as the **memory bank** of what good looks like. Nothing is trained and no threshold is stored.
+3. **Heat maps**: run inference on every new cap: cut it into tiles and measure each tile's **distance** to the closest good tile in the bank. The grid of distances is the cap's heat map, stored in `heatmaps.json`.
+4. **Decide**: a cap's score is its highest distance (its most unusual spot). Think of the threshold as a circle around the good tiles: if any tile falls outside the circle, the cap is **NOK**, otherwise **OK**. `validate.py` prints the results; `visualize.py` shows them in the browser with a threshold slider.
+
 ## How to run
 
 Set the design at the top of each script first: `DESIGN = 'man-blob'`, plus the bank file name in `build_bank.py` (`BANK_PATH`) and `infer.py` (`ACTIVE_BANK`). From the repo root, with `.venv` active:
@@ -70,15 +89,3 @@ python src/common/validation/visualize.py 1.87  # 5. same, in the browser
 The images in `training-data`, the bank files and `inferenced-results` are not in git. After a fresh clone, run steps 1–3 to recreate them. Leave out the threshold in steps 4–5 to be asked for it.
 
 To add a design, e.g. the bear: set `DESIGN = 'bear-detailed'` (and a bank name like `bear-detailed_v1.pt`) and run the same steps. The source images come from `data/printed-metalic-caps/print-<design>`. The bad caps are sorted into one folder per defect class under `NOK/`. Files are named `print-<design>-001.png` in `OK/` and `print-<design>-<defect class>-001.png` in `NOK/`, e.g. `print-text-custom-font-smudge-scratch-001.png`. `split_data.py` copies every class into `validation/NOK/<defect class>/`, and the reports show NOK caps correct per class.
-
-## What each step does
-
-1. **Split (`split_data.py`)**: copies the design's caps from the repo's main `data` folder (left untouched) into `train/` (good caps only) and `validation/` (good and bad caps the bank never sees).
-2. **Build the bank (`build_bank.py`)**: only good caps are used, and no weights are trained.
-   - **2.1** PatchCore cuts every `train/` cap into tiles and describes every tile. The most representative 5% of tile descriptions (`CORESET_RATIO`) are kept as the **memory bank**: what good looks like.
-   - **2.2** The bank and the settings it was built with are saved in `banks/`. There is no threshold in it.
-3. **Heat maps (`infer.py`)**: each validation cap is cut into an 81 × 81 grid of tiles, and each tile gets its **distance** to the closest tile in the bank. That grid is the cap's **heat map**: where it looks unusual. The heat maps are stored in `inferenced-results/<design>/heatmaps.json` and nothing is decided yet. This is the only step after the build that needs the bank.
-4. **Decide (`validate.py`, `visualize.py`)**:
-   - **4.1 Distance per cap.** A cap's distance is the highest value on its heat map inside the cap: its most unusual spot.
-   - **4.2 Threshold.** The business choice, typed when running: any cap further than this distance is NOK.
-   - **4.3 Results.** `validate.py` prints AUROC and OK and NOK caps correct at the threshold and at nearby distances. `visualize.py` opens the list view in the browser, where the threshold can be typed or slid. Click a cap to see its image and heat map.
