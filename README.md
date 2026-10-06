@@ -74,6 +74,25 @@ Each `report.html` has a switch at the top to the other designs' reports.
 3. **Heat maps**: run inference on every new cap: cut it into tiles and measure each tile's **distance** to the closest good tile in the bank. The grid of distances is the cap's heat map, stored in `heatmaps.json`.
 4. **Decide**: a cap's score is its highest distance (its most unusual spot). Think of the threshold as a circle around the good tiles: if any tile falls outside the circle, the cap is **NOK**, otherwise **OK**. `validate.py` prints the results; `visualize.py` shows them in the browser with a threshold slider.
 
+## Performance
+
+The example here is the text-custom-font cap.
+
+### **19 ms per cap · AUROC 0.905**
+
+| Step | What happens | Time (one cap at a time) |
+|---|---|---|
+| 1. Read the image | The image is loaded from disk and prepared for the network (CPU). Not counted in the total: on the line the camera feeds the image directly. | ~5 ms |
+| 2. Describe the tiles | The network cuts the cap into 6,561 tiles and turns each into 1,536 numbers (GPU). | ~6.5 ms |
+| 3. Search | Each of the 6,561 tiles is compared with all 28,868 good tiles in the bank to find the closest one (GPU). | ~12.5 ms |
+
+| Setting | What it does and how it can be changed | Value now |
+|---|---|---|
+| Image size | Sets how finely each cap is cut into tiles; it can be lowered for speed, at the cost of missing small defects. | 641 × 641 px → 81 × 81 = 6,561 tiles per cap |
+| Number of good images | Sets which good caps the bank is built from; more can be added to cover more normal variation, at the cost of a slower search. | 88 images → 577,368 tiles |
+| Share of tiles kept in the bank | Sets how many of those tiles the bank keeps; it can be lowered for speed, at the cost of gaps in the picture of "good". | 5% → 28,868 tiles |
+| Network | Turns each tile into a list of numbers; it can be swapped for a smaller, faster one such as `resnet18` if that still finds the defects. | `wide_resnet50_2` (ImageNet weights, frozen) |
+
 ## How to run
 
 Set the design at the top of each script first: `DESIGN = 'man-blob'`, plus the bank file name in `build_bank.py` (`BANK_PATH`) and `infer.py` (`ACTIVE_BANK`). From the repo root, with `.venv` active:

@@ -21,7 +21,7 @@ import torch
 
 SRC = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SRC / 'common'))
-from patchcore import DEV, PatchCore, list_images  # noqa: E402
+from patchcore import DEV, DTYPE, PatchCore, list_images  # noqa: E402
 
 DESIGN = 'text-custom-font'
 ACTIVE_BANK = SRC / 'banks' / 'text-custom-font_v1.pt'
@@ -53,12 +53,12 @@ def main():
     ms = (time.perf_counter() - t0) / len(files) * 1000
 
     info = {'design': DESIGN, 'bank': ACTIVE_BANK.name, 'built': state['built'], 'bank_tiles': int(model.bank.shape[0]),
-            'config': model.config, 'ms_per_cap': round(ms, 1), 'device': DEV}
+            'config': model.config, 'ms_per_cap': round(ms, 1), 'device': DEV, 'precision': str(DTYPE).split('.')[1]}
     RESULTS.parent.mkdir(parents=True, exist_ok=True)
     caps = [{'file': f.name, 'folder': folder, 'defect': defect, 'path': f.relative_to(SRC).as_posix(),
              'heatmap': np.round(h.astype(float), 4).tolist()} for f, folder, defect, h in zip(files, folders, defects, heatmaps)]
     RESULTS.write_text(json.dumps({'info': info, 'caps': caps}, separators=(',', ':')), encoding='utf-8')
-    print(f'heat maps: {heatmaps.shape} in {ms:.1f} ms per cap on {DEV} (no optimisation)')
+    print(f'heat maps: {heatmaps.shape} in {ms:.1f} ms per cap on {DEV} ({str(DTYPE).split(".")[1]})')
     print(f'saved:     {RESULTS.relative_to(SRC)}')
 
 
