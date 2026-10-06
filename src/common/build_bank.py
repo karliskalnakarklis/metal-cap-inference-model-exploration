@@ -1,4 +1,4 @@
-"""Build one cap design's memory bank from all good caps in src/training-data/<DESIGN>/train.
+"""Build one cap design's memory bank from the good caps in src/training-data/<DESIGN>/train.
 
 Writes BANK_PATH (the bank + the settings it was built with). No weights are trained; the bank is a
 forward pass through a frozen network. The OK/NOK threshold is not part of the bank: it is a business
@@ -15,11 +15,15 @@ DESIGN = 'text-custom-font'
 SRC = Path(__file__).resolve().parents[1]
 BANK_PATH = SRC / 'banks' / 'text-custom-font_v1.pt'
 CORESET_RATIO = 0.05   # keep 5% of all tiles in the bank (common default is 10%)
+NUM_GOOD = 40          # use this many good caps, spread evenly over train/OK (None = all); on the text cap 40 gives
+                      # the same AUROC as all 88 (within the noise of a bank build) with a ~2x smaller bank
 
 
 def main():
     model = PatchCore({'coreset_ratio': CORESET_RATIO})
     golden = list_images(SRC / 'training-data' / DESIGN / 'train' / 'OK')
+    if NUM_GOOD and NUM_GOOD < len(golden):
+        golden = [golden[round(i * (len(golden) - 1) / (NUM_GOOD - 1))] for i in range(NUM_GOOD)]
 
     t0 = time.perf_counter()
     model.build_bank(golden)

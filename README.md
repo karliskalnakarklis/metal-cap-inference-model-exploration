@@ -78,20 +78,40 @@ Each `report.html` has a switch at the top to the other designs' reports.
 
 The example here is the text-custom-font cap.
 
-### **19 ms per cap · AUROC 0.905**
+### **~8.5 ms per cap · AUROC 0.90**
 
 | Step | What happens | Time (one cap at a time) |
 |---|---|---|
 | 1. Read the image | The image is loaded from disk and prepared for the network (CPU). Not counted in the total: on the line the camera feeds the image directly. | ~5 ms |
-| 2. Describe the tiles | The network cuts the cap into 6,561 tiles and turns each into 1,536 numbers (GPU). | ~6.5 ms |
-| 3. Search | Each of the 6,561 tiles is compared with all 28,868 good tiles in the bank to find the closest one (GPU). | ~12.5 ms |
+| 2. Describe the tiles | The network cuts the cap into 6,561 tiles and turns each into 1,536 numbers (GPU). | ~6 ms |
+| 3. Search | Each of the 6,561 tiles is compared with the 13,122 good tiles in the bank to find the closest one (GPU). | ~2.5 ms |
 
 | Setting | What it does and how it can be changed | Value now |
 |---|---|---|
-| Image size | Sets how finely each cap is cut into tiles; it can be lowered for speed, at the cost of missing small defects. | 641 × 641 px → 81 × 81 = 6,561 tiles per cap |
-| Number of good images | Sets which good caps the bank is built from; more can be added to cover more normal variation, at the cost of a slower search. | 88 images → 577,368 tiles |
-| Share of tiles kept in the bank | Sets how many of those tiles the bank keeps; it can be lowered for speed, at the cost of gaps in the picture of "good". | 5% → 28,868 tiles |
+| Image size | Sets how finely each cap is cut into tiles; it can be lowered for speed, at the cost of missing small defects. Tested: a lower size gives a noticeably worse AUROC, so it stays at full size. | 641 × 641 px → 81 × 81 = 6,561 tiles per cap |
+| Number of good images | Sets which good caps the bank is built from; more can be added to cover more normal variation, at the cost of a slower search. | 40 images → 262,440 tiles |
+| Share of tiles kept in the bank | Sets how many of those tiles the bank keeps; it can be lowered for speed, at the cost of gaps in the picture of "good". | 5% → 13,122 tiles |
 | Network | Turns each tile into a list of numbers; it can be swapped for a smaller, faster one such as `resnet18` if that still finds the defects. | `wide_resnet50_2` (ImageNet weights, frozen) |
+
+If more speed is ever needed, halving the image size gives the biggest drop in time (about 3× faster), at a cost in AUROC that differs per cap:
+
+| Cap | 641 px (now) | ~320 px |
+|---|---|---|
+| text-custom-font | 7.9 ms · AUROC 0.899 | 3.2 ms · AUROC 0.889 |
+| man-blob | 13.4 ms · AUROC 0.913 | 3.7 ms · AUROC 0.909 |
+| bear-detailed | 8.2 ms · AUROC 0.810 | 3.3 ms · AUROC 0.709 |
+| **Average** | **9.8 ms · AUROC 0.874** | **3.4 ms · AUROC 0.836** |
+
+For the simple designs (text, man-blob) the AUROC change is negligible, but for the intricate bear it drops by more than 10%. That makes sense: a lower resolution blurs away small details, and on a detailed print the defects are small compared with the print around them.
+
+The number of good images the bank is built from, at 641 px:
+
+| Cap | 5 images | 10 images | 40 images (now) |
+|---|---|---|---|
+| text-custom-font | 8.3 ms · AUROC 0.898 | 8.5 ms · AUROC 0.893 | 10.1 ms · AUROC 0.899 |
+| man-blob | 8.5 ms · AUROC 0.901 | 8.6 ms · AUROC 0.905 | 9.6 ms · AUROC 0.877 |
+| bear-detailed | 8.3 ms · AUROC 0.773 | 8.5 ms · AUROC 0.790 | 9.8 ms · AUROC 0.822 |
+| **Average** | **8.4 ms · AUROC 0.857** | **8.5 ms · AUROC 0.863** | **9.8 ms · AUROC 0.866** |
 
 ## How to run
 
