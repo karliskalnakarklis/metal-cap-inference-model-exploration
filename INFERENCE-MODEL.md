@@ -1,59 +1,33 @@
-# PatchCore cap inspection
+# Inference model for printed metal caps
 
-One process for every cap design. The code lives once in `common/`; each design only adds its own data, bank and results.
+This part of the project answers one question: **which model should run on the line to find print defects on metal caps?** The answer is PatchCore at full image size, and it works for all four designs tested.
 
-## Folder structure
+## Summary
 
-```
-metal-cap-inference-model-exploration/
-├── README.md                             this file
-├── OVERVIEW.md                           background: the task and the data
-├── data/                                 the manually sorted source images (read-only for the code)
-│   └── printed-metalic-caps/
-│       ├── print-man-blob/
-│       │   ├── OK/                       good caps
-│       │   └── NOK/
-│       │       └── smudge-scratch/       scratches, dark spots, blob- or line-like marks
-│       ├── print-bear-detailed/
-│       │   ├── OK/                       good caps
-│       │   └── NOK/
-│       │       └── smudge-scratch/       scratches, dark spots, blob- or line-like marks
-│       └── print-text-custom-font/
-│           ├── OK/                       good caps
-│           └── NOK/
-│               ├── smudge-scratch/       scratches, dark spots, blob- or line-like marks
-│               ├── over-print/           extra print, e.g. a line printed on past where it should end
-│               ├── missing-print/        part of the print faded out
-│               └── distorted-stretched/  letters stretched or distorted by the print machine
-└── src/                                  the code and everything it produces
-    ├── common/                           the process, the same for every design
-    │   ├── patchcore.py                  the method
-    │   ├── split_data.py                 splits a design's caps into train/ and validation/
-    │   ├── build_bank.py                 builds a design's bank
-    │   └── validation/
-    │       ├── infer.py                  runs a bank on the validation caps, stores the heat maps
-    │       ├── validate.py               OK/NOK from the heat maps at a threshold you type (terminal)
-    │       ├── visualize.py              same, as a report in the browser
-    │       └── report_template.html      the page visualize.py fills in
-    ├── banks/                            one bank file per design
-    │   ├── man-blob_v1.pt
-    │   ├── bear-detailed_v1.pt
-    │   └── text-custom-font_v1.pt
-    ├── training-data/                    one folder per design
-    │   └── man-blob/
-    │       ├── split.csv                 which cap went where
-    │       ├── train/OK/                 good caps: build the bank
-    │       └── validation/               good + bad caps the bank never sees: OK/ and NOK/<defect class>/
-    └── inferenced-results/               one folder per design
-        ├── man-blob/
-        │   ├── heatmaps.json             the raw heat map of every validation cap (the only inference output)
-        │   ├── img/                      each cap's image and heat map picture (visualize.py)
-        │   └── report.html               the list view in the browser (visualize.py)
-        ├── bear-detailed/                same, for the bear
-        └── text-custom-font/             same, for the text cap
-```
+**The task.** Every printed cap has to be judged OK or NOK in 5–10 ms (the line runs about 1600 caps per minute), on a local machine with a graphics card. Bad caps are rare and every defect looks different, so the model may only learn from good caps. A defect is anything that looks different from them (see `LINE-INTEGRATION.md`).
 
-Each `report.html` has a switch at the top to the other designs' reports.
+**What we did.**
+
+1. Sorted the camera images of four cap designs by hand into good (`OK/`) and bad (`NOK/<defect class>/`): man-blob, bear-detailed, text-custom-font and jagermeister.
+2. Built one process for all designs (`src/common/`): split the caps, build a memory bank of good tiles, compute a heat map for every validation cap, and pick a threshold. Only good caps go into the bank; bad caps are used for validation only.
+3. Measured each design's AUROC (how well the score separates good from bad, 1.0 = perfect) and the time per cap.
+4. Tested what can be changed for speed: the image size and the number of good images in the bank.
+
+**What we found.**
+
+- **PatchCore works for every design.** AUROC is between 0.81 and 0.91 on all four designs, with no defect examples in the bank and no training.
+- **The image must stay at full size (641 px).** Halving it makes inference about 3× faster, but it blurs away small details. On the simple designs (text, man-blob) the loss is negligible; on the intricate ones it is large (bear 0.81 → 0.71, jagermeister 0.87 → 0.70). Since the real designs are intricate, full size is kept for all of them.
+- **A few good caps are already enough.** 5 good images already give a usable bank; 40 help most on the intricate bear.
+- **Speed is close to the target.** About 8–12 ms per cap at full size on the GPU, not counting reading the image from disk.
+- **Some errors are label errors.** Several caps the model "got wrong" turned out to be sorted into the wrong OK/NOK folder by hand, so the true AUROC is likely somewhat higher than measured.
+
+**Where things live.**
+
+- `data/printed-metalic-caps/print-<design>/` — the hand-sorted source images.
+- `src/common/` — the process, the same for every design.
+- `src/banks/<design>_v1.pt` — one bank per design.
+- `src/training-data/<design>/` — the train/validation split.
+- `src/inferenced-results/<design>/` — the heat maps and `report.html` (with a switch to the other designs' reports).
 
 ## What each step does
 
@@ -100,7 +74,8 @@ If more speed is ever needed, halving the image size gives the biggest drop in t
 | text-custom-font | 7.9 ms · AUROC 0.899 | 3.2 ms · AUROC 0.889 |
 | man-blob | 13.4 ms · AUROC 0.913 | 3.7 ms · AUROC 0.909 |
 | bear-detailed | 8.2 ms · AUROC 0.810 | 3.3 ms · AUROC 0.709 |
-| **Average** | **9.8 ms · AUROC 0.874** | **3.4 ms · AUROC 0.836** |
+| jagermeister | 11.7 ms · AUROC 0.871 | 4.4 ms · AUROC 0.703 |
+| **Average** | **10.3 ms · AUROC 0.873** | **3.7 ms · AUROC 0.803** |
 
 For the simple designs (text, man-blob) the AUROC change is negligible, but for the intricate bear it drops by more than 10%. That makes sense: a lower resolution blurs away small details, and on a detailed print the defects are small compared with the print around them.
 
@@ -111,7 +86,8 @@ The number of good images the bank is built from, at 641 px:
 | text-custom-font | 8.3 ms · AUROC 0.898 | 8.5 ms · AUROC 0.893 | 10.1 ms · AUROC 0.899 |
 | man-blob | 8.5 ms · AUROC 0.901 | 8.6 ms · AUROC 0.905 | 9.6 ms · AUROC 0.877 |
 | bear-detailed | 8.3 ms · AUROC 0.773 | 8.5 ms · AUROC 0.790 | 9.8 ms · AUROC 0.822 |
-| **Average** | **8.4 ms · AUROC 0.857** | **8.5 ms · AUROC 0.863** | **9.8 ms · AUROC 0.866** |
+| jagermeister | 9.2 ms · AUROC 0.852 | 10.5 ms · AUROC 0.892 | 11.7 ms · AUROC 0.871 |
+| **Average** | **8.6 ms · AUROC 0.856** | **9.0 ms · AUROC 0.870** | **10.3 ms · AUROC 0.867** |
 
 ## How to run
 

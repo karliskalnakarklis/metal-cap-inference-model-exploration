@@ -8,6 +8,7 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 import torchvision
+from torchvision.models.feature_extraction import create_feature_extractor
 from PIL import Image
 
 DEV = 'cuda' if torch.cuda.is_available() else 'cpu'
@@ -56,10 +57,6 @@ def load_images(files, img_size):
     return (x.permute(0, 3, 1, 2).float() / 255 - MEAN) / STD
 
 
-class _LastLayerReached(Exception):
-    """Raised by the hook on the last needed layer to stop the forward pass there."""
-
-
 class PatchCore:
     """Frozen backbone + one design's memory bank = the inference model for that design."""
 
@@ -67,31 +64,17 @@ class PatchCore:
         self.config = {**DEFAULT_CONFIG, **(config or {})}
         self.set_bank(bank)
         c = self.config
-        self.network = getattr(torchvision.models, c['backbone'])(weights=c['weights']).eval().to(DEV, DTYPE)
-        self.network = self.network.to(memory_format=MEMORY_FORMAT)
-        self._outputs = {}
-        for name in c['layers']:
-            getattr(self.network, name).register_forward_hook(self._keep_output(name, last=name == c['layers'][-1]))
+        network = getattr(torchvision.models, c['backbone'])(weights=c['weights'])
+        # returns only the outputs of the needed layers; the layers after them are never run
+        self.network = create_feature_extractor(network, c['layers']).eval().to(DEV, DTYPE, memory_format=MEMORY_FORMAT)
         self.cap_mask = cap_mask(c)
-
-    def _keep_output(self, name, last):
-        """Forward hook that stores a layer's output; at the last needed layer it stops the network, so the layers
-        after it (e.g. layer4 and the ImageNet classifier) never run. Same as the PatchCore reference code."""
-        def hook(module, inp, out):
-            self._outputs[name] = out
-            if last:
-                raise _LastLayerReached
-        return hook
 
     # --- Step A: describe each tile ---
     @torch.no_grad()
     def describe_tiles(self, images):
         """images [N, 3, H, W] -> fingerprints [N, C, h, w] (one vector per tile)."""
-        try:
-            self.network(images.to(DEV, DTYPE, memory_format=MEMORY_FORMAT))
-        except _LastLayerReached:
-            pass
-        feats = [F.avg_pool2d(self._outputs[name], 3, 1, 1) for name in self.config['layers']]
+        outputs = self.network(images.to(DEV, DTYPE, memory_format=MEMORY_FORMAT)).values()
+        feats = [F.avg_pool2d(o, 3, 1, 1) for o in outputs]
         size = feats[0].shape[-2:]
         feats = [feats[0]] + [F.interpolate(f, size=size, mode='bilinear', align_corners=False) for f in feats[1:]]
         return torch.cat(feats, dim=1)
