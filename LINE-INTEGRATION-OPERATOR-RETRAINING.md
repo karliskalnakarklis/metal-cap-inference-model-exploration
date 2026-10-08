@@ -1,4 +1,4 @@
-# Operator Retraining Solution for IMD Vista
+# Line Integration: Operator Retraining for IMD Vista
 
 A retraining solution (MLOps) used by the operator of the vision system.
 
@@ -30,3 +30,17 @@ The System already supports this. The ONNX model returns one score per image; a 
 
 New: a threshold per design that the Operator can change, saved next to the model.
 
+
+### What needs to be added to the System
+
+1. Libraries: torch (runs the network on the GPU), torchvision (provides the base network), numpy (array maths), pillow (reads the images), onnx (exports the model to .onnx)
+
+```
+operator-retraining-model/
+├── build_bank.py                       2. the script: good images → bank (.pt) → model (.onnx)
+├── wide_resnet50_2-95faca4d.pth           the base network it uses (138 MB, so no internet download)
+└── banks/                              3. one bank per design
+    ├── jagermeister_v1.pt                 the bank, kept so the model can be exported again
+    ├── jagermeister_v1.onnx               network + bank + scoring: what runs on the line
+    └── thresholds.json                 4. one threshold per design, e.g. {"jagermeister": 1.87}
+```

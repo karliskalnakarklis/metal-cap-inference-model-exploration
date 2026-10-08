@@ -7,6 +7,8 @@ __pycache__/
 
 # bank files are large (~400 MB); rebuild with src/common/build_bank.py
 src/banks/*.pt
+# ONNX models made from them (rebuild with src/export/export_onnx.py)
+src/banks/*.onnx
 
 # inference results: heat maps, images, report (rebuild with src/common/validation/infer.py + visualize.py)
 src/inferenced-results/

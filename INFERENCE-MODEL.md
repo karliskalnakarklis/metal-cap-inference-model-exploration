@@ -4,7 +4,7 @@ This part of the project answers one question: **which model should run on the l
 
 ## Summary
 
-**The task.** Every printed cap has to be judged OK or NOK in 5–10 ms (the line runs about 1600 caps per minute), on a local machine with a graphics card. Bad caps are rare and every defect looks different, so the model may only learn from good caps. A defect is anything that looks different from them (see `LINE-INTEGRATION.md`).
+**The task.** Every printed cap has to be judged OK or NOK in 5–10 ms (the line runs about 1600 caps per minute), on a local machine with a graphics card. Bad caps are rare and every defect looks different, so the model may only learn from good caps. A defect is anything that looks different from them (see `LINE-INTEGRATION-IMPORTED.md` and `LINE-INTEGRATION-OPERATOR-RETRAINING.md`).
 
 **What we did.**
 
