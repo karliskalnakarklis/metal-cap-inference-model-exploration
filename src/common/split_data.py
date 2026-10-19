@@ -1,6 +1,6 @@
 """Split one cap design's caps into train / validation folders.
 
-Reads data/printed-metalic-caps/print-<DESIGN> (left untouched) and copies each image into
+Reads data/printed-metalic-caps/print-<DESIGN> (or its ROTATED/ subfolder if present; left untouched) and copies each image into
 src/training-data/<DESIGN>/train or validation. Bad caps keep their defect class subfolder: validation/NOK/<defect class>/. Fixed seed, so the same data always gives the same split.
 Run:  python src/common/split_data.py      (set DESIGN below first)
 """
@@ -14,6 +14,8 @@ DESIGN = 'text-custom-font'   # folder name under data/printed-metalic-caps, wit
 
 SRC = Path(__file__).resolve().parents[1]
 SOURCE = SRC.parent / 'data' / 'printed-metalic-caps' / f'print-{DESIGN}'
+if (SOURCE / 'ROTATED').is_dir():   # designs kept in both orientations (jagermeister): ROTATED/ and NOT-ROTATED/
+    SOURCE = SOURCE / 'ROTATED'
 OUT = SRC / 'training-data' / DESIGN
 SEED = 0
 

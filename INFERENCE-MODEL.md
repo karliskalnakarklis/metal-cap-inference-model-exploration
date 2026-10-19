@@ -2,9 +2,18 @@
 
 This part of the project answers one question: **which model should run on the line to find print defects on metal caps?** The answer is PatchCore at full image size, and it works for all four designs tested.
 
+> **Only one file from this repository goes to production: `src/banks/jagermeister_v1.onnx`.** Everything else (images, scripts, `.pt` banks, heat maps, reports) is for development only and is not used on the line.
+
+## Deployment
+
+- **What V5 gets.** The ONNX file, exported from this repository with `src/export/export_onnx.py` and matching the current V5 contract. V5 imports it as is.
+- **Input.** The full-size, rotated cap image, exactly as V5 sends it.
+- **Output.** The verdict for the cap: `good` or `bad` (`pred_label` 0 or 1 in the ONNX file, plus a score and a heat map).
+- **No retraining in V5.** For the first deployment the model is not retrained on the line. A new model is built here, exported to ONNX again and re-imported.
+
 ## Summary
 
-**The task.** Every printed cap has to be judged OK or NOK in 5–10 ms (the line runs about 1600 caps per minute), on a local machine with a graphics card. Bad caps are rare and every defect looks different, so the model may only learn from good caps. A defect is anything that looks different from them (see `LINE-INTEGRATION-IMPORTED.md` and `LINE-INTEGRATION-OPERATOR-RETRAINING.md`).
+**The task.** Every printed cap has to be judged OK or NOK in 5–10 ms (the line runs about 1600 caps per minute), on a local machine with a graphics card. Bad caps are rare and every defect looks different, so the model may only learn from good caps. A defect is anything that looks different from them.
 
 **What we did.**
 
@@ -17,36 +26,10 @@ This part of the project answers one question: **which model should run on the l
 
 - **PatchCore works for every design.** AUROC is between 0.81 and 0.91 on all four designs, with no defect examples in the bank and no training.
 - **The image must stay at full size (641 px).** Halving it makes inference about 3× faster, but it blurs away small details. On the simple designs (text, man-blob) the loss is negligible; on the intricate ones it is large (bear 0.81 → 0.71, jagermeister 0.87 → 0.70). Since the real designs are intricate, full size is kept for all of them.
+- **The caps must be rotated upright first.** On jagermeister, rotated caps give AUROC 0.85–0.90. Unrotated caps stay at 0.50–0.60 (no better than chance), even when the bank holds each good cap turned every 5° (see `ROTATED-VS-NOT-ROTATED.md`).
 - **A few good caps are already enough.** 5 good images already give a usable bank; 40 help most on the intricate bear.
 - **Speed is close to the target.** About 8–12 ms per cap at full size on the GPU, not counting reading the image from disk.
 - **Some errors are label errors.** Several caps the model "got wrong" turned out to be sorted into the wrong OK/NOK folder by hand, so the true AUROC is likely somewhat higher than measured.
-
-**Where things live.**
-
-- `data/printed-metalic-caps/print-<design>/` — the hand-sorted source images.
-- `src/common/` — the process, the same for every design.
-- `src/banks/<design>_v1.pt` — one bank per design.
-- `src/training-data/<design>/` — the train/validation split.
-- `src/inferenced-results/<design>/` — the heat maps and `report.html` (with a switch to the other designs' reports).
-
-## What each step does
-
-```
-┌────────────────┐    ┌────────────────┐    ┌────────────────┐    ┌────────────────┐
-│ 1. Split       │    │ 2. Build bank  │    │ 3. Heat maps   │    │ 4. Decide      │
-│                │───►│                │───►│                │───►│                │
-│ train: good    │    │ good caps only │    │ distance of    │    │ max distance   │
-│ validation:    │    │ → tiles of     │    │ each tile to   │    │ > threshold?   │
-│ good + bad     │    │   "good"       │    │ nearest good   │    │ → NOK          │
-└────────────────┘    └────────────────┘    └────────────────┘    └────────────────┘
-  split_data.py         build_bank.py         infer.py              validate.py
-                                                                    visualize.py
-```
-
-1. **Split**: copy the caps into `train/` (good only) and `validation/` (good and bad, never seen by the bank).
-2. **Build the bank**: cut every good cap into small tiles, describe each tile, and keep the most representative 5% as the **memory bank** of what good looks like. Nothing is trained and no threshold is stored.
-3. **Heat maps**: run inference on every new cap: cut it into tiles and measure each tile's **distance** to the closest good tile in the bank. The grid of distances is the cap's heat map, stored in `heatmaps.json`.
-4. **Decide**: a cap's score is its highest distance (its most unusual spot). Think of the threshold as a circle around the good tiles: if any tile falls outside the circle, the cap is **NOK**, otherwise **OK**. `validate.py` prints the results; `visualize.py` shows them in the browser with a threshold slider.
 
 ## Performance
 
@@ -56,9 +39,8 @@ The example here is the text-custom-font cap.
 
 | Step | What happens | Time (one cap at a time) |
 |---|---|---|
-| 1. Read the image | The image is loaded from disk and prepared for the network (CPU). Not counted in the total: on the line the camera feeds the image directly. | ~5 ms |
-| 2. Describe the tiles | The network cuts the cap into 6,561 tiles and turns each into 1,536 numbers (GPU). | ~6 ms |
-| 3. Search | Each of the 6,561 tiles is compared with the 13,122 good tiles in the bank to find the closest one (GPU). | ~2.5 ms |
+| 1. Describe the tiles | The network cuts the cap into 6,561 tiles and turns each into 1,536 numbers (GPU). | ~6 ms |
+| 2. Search | Each of the 6,561 tiles is compared with the 13,122 good tiles in the bank to find the closest one (GPU). | ~2.5 ms |
 
 | Setting | What it does and how it can be changed | Value now |
 |---|---|---|
@@ -88,19 +70,3 @@ The number of good images the bank is built from, at 641 px:
 | bear-detailed | 8.3 ms · AUROC 0.773 | 8.5 ms · AUROC 0.790 | 9.8 ms · AUROC 0.822 |
 | jagermeister | 9.2 ms · AUROC 0.852 | 10.5 ms · AUROC 0.892 | 11.7 ms · AUROC 0.871 |
 | **Average** | **8.6 ms · AUROC 0.856** | **9.0 ms · AUROC 0.870** | **10.3 ms · AUROC 0.867** |
-
-## How to run
-
-Set the design at the top of each script first: `DESIGN = 'man-blob'`, plus the bank file name in `build_bank.py` (`BANK_PATH`) and `infer.py` (`ACTIVE_BANK`). From the repo root, with `.venv` active:
-
-```
-python src/common/split_data.py                 # 1. split the caps into training-data/<design>/
-python src/common/build_bank.py                 # 2. build banks/<design>_v1.pt (~10 min)
-python src/common/validation/infer.py           # 3. store the heat maps (~1 min, GPU)
-python src/common/validation/validate.py 1.87   # 4. OK/NOK at threshold 1.87 (seconds, no GPU)
-python src/common/validation/visualize.py 1.87  # 5. same, in the browser
-```
-
-The images in `training-data`, the bank files and `inferenced-results` are not in git. After a fresh clone, run steps 1–3 to recreate them. Leave out the threshold in steps 4–5 to be asked for it.
-
-To add a design, e.g. the bear: set `DESIGN = 'bear-detailed'` (and a bank name like `bear-detailed_v1.pt`) and run the same steps. The source images come from `data/printed-metalic-caps/print-<design>`. The bad caps are sorted into one folder per defect class under `NOK/`. Files are named `print-<design>-001.png` in `OK/` and `print-<design>-<defect class>-001.png` in `NOK/`, e.g. `print-text-custom-font-smudge-scratch-001.png`. `split_data.py` copies every class into `validation/NOK/<defect class>/`, and the reports show NOK caps correct per class.

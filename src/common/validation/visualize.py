@@ -11,8 +11,7 @@ import webbrowser
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw
-from scipy import ndimage
+from PIL import Image
 from sklearn.metrics import roc_auc_score
 
 from validate import DESIGN, RESULTS, SRC, ask_threshold, load_results
@@ -20,33 +19,30 @@ from patchcore import cap_mask, full_heatmaps
 
 OUT = RESULTS.parent
 IMG_PX = 480                         # saved image size
-HEAT_RGB = np.array([235, 104, 52])  # orange: "far from anything in the bank"
+# thermal ramp for the heat: dark red -> red -> orange -> pale yellow, at distance lo .. hi
+HEAT_STOPS = np.array([0.0, 0.35, 0.7, 1.0])
+HEAT_RGB = np.array([[90, 10, 10], [220, 40, 30], [255, 140, 40], [255, 225, 150]], dtype=float)
 
 
-def defect_rings(heat, mask, threshold):
-    """(x, y, r) of a ring around each separate spot further than the threshold, centred on the spot.
-    No spot that far: one ring on the worst spot, where the cap's distance comes from."""
-    r_min = heat.shape[0] // 20
-    spots, n = ndimage.label((heat > threshold) & mask)
-    rings = []
-    for k in range(1, n + 1):
-        ys, xs = np.nonzero(spots == k)
-        y, x = ys.mean(), xs.mean()
-        rings.append((x, y, max(r_min, np.hypot(ys - y, xs - x).max() + 6)))
-    if not rings:
-        y, x = np.unravel_index(np.argmax(heat * mask), heat.shape)
-        rings.append((x, y, r_min))
-    return rings
+def thermal(t):
+    """0..1 -> RGB on the thermal ramp."""
+    return np.stack([np.interp(t, HEAT_STOPS, HEAT_RGB[:, c]) for c in range(3)], axis=-1)
 
 
-def overlay(img, heat, mask, lo, hi, threshold):
-    """Cap image with the heat map painted on top: transparent at distance lo, solid orange at hi."""
-    alpha = np.clip((heat - lo) / (hi - lo), 0, 1)[..., None] * 0.8 * mask[..., None]
-    out = Image.fromarray((img * (1 - alpha) + HEAT_RGB * alpha).astype(np.uint8))
-    draw = ImageDraw.Draw(out)
-    for x, y, r in defect_rings(heat, mask, threshold):
-        draw.ellipse([x - r, y - r, x + r, y + r], outline=(255, 255, 255), width=3)
-    return out
+def overlay(img, heat, mask, lo, hi):
+    """Dark grey cap (inverted if the cap is light) with the heat map on top: invisible at distance lo, red -> orange -> pale yellow at hi.
+    The colour is shaded by the cap's own pixels and never fully opaque, so the defect stays visible through it."""
+    grey = img.mean(axis=2)
+    p1, p99 = np.percentile(grey[mask > 0], [1, 99])
+    inv = 1 - np.clip((grey - p1) / (p99 - p1), 0, 1)                      # inverted, stretched to the cap's own range
+    if np.median(inv[mask > 0]) > 0.5:                                      # dark cap (e.g. jagermeister): don't invert,
+        inv = 1 - inv                                                       # so the cap surface is always the dark part
+    base = (25 + 110 * inv) * np.where(mask, 1.0, 0.3)                      # dark; outside the cap darker still
+    t = np.clip((heat - lo) / (hi - lo), 0, 1) * mask
+    a = (0.8 * t ** 1.0)[..., None]                                        # see-through at the edge, mostly solid at the centre
+    heat_rgb = thermal(t) * (0.75 + 0.25 * inv)[..., None]                  # print shows as brighter strokes inside the glow
+    out = base[..., None] * (1 - a) + heat_rgb * a
+    return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8))
 
 
 def main():
@@ -64,7 +60,7 @@ def main():
         heat = np.asarray(Image.fromarray(heat).resize((IMG_PX, IMG_PX), Image.BILINEAR))
         img = np.asarray(Image.open(SRC / path).convert('RGB').resize((IMG_PX, IMG_PX), Image.BILINEAR)).astype(float)
         Image.fromarray(img.astype(np.uint8)).save(OUT / 'img' / f'{stem}.jpg', quality=85)
-        overlay(img, heat, mask, lo, hi, threshold).save(OUT / 'img' / f'{stem}_heat.jpg', quality=85)
+        overlay(img, heat, mask, lo, hi).save(OUT / 'img' / f'{stem}_heat.jpg', quality=85)
         caps.append({'name': str(name), 'label': str(folder), 'defect': str(defect), 'score': round(float(d[i]), 4),
                      'img': f'img/{stem}.jpg', 'heat': f'img/{stem}_heat.jpg'})
         print(f'images: {i + 1}/{len(d)}', end='\r')
