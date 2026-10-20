@@ -4,6 +4,8 @@ This part of the project answers one question: **which model should run on the l
 
 > **Only one file from this repository goes to production: `src/banks/jagermeister_v1.onnx`.** Everything else (images, scripts, `.pt` banks, heat maps, reports) is for development only and is not used on the line.
 
+> **Next: retraining on the machine.** For now only the ONNX file is deployed. A retraining program will be developed in `src/production-deployable/` and exported as a small self-contained bundle to `src/bundle/`, so that the line can build a new model from 10 good images itself (see `PRODUCTION-DEPLOYABLE.md`). This does not replace the current file: `jagermeister_v1.onnx` as it is now is fully valid for production.
+
 ## Deployment
 
 - **What V5 gets.** The ONNX file, exported from this repository with `src/export/export_onnx.py` and matching the current V5 contract. V5 imports it as is.
