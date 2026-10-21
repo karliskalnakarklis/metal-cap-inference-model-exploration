@@ -63,21 +63,14 @@ class PatchCore:
     def __init__(self, config=None, bank=None):
         self.config = {**DEFAULT_CONFIG, **(config or {})}
         self.set_bank(bank)
-        c = self.config
-        network = getattr(torchvision.models, c['backbone'])(weights=c['weights'])
-        # returns only the outputs of the needed layers; the layers after them are never run
-        self.network = create_feature_extractor(network, c['layers']).eval().to(DEV, DTYPE, memory_format=MEMORY_FORMAT)
-        self.cap_mask = cap_mask(c)
+        self.network = make_network(self.config).to(DEV, DTYPE, memory_format=MEMORY_FORMAT)
+        self.cap_mask = cap_mask(self.config)
 
     # --- Step A: describe each tile ---
     @torch.no_grad()
     def describe_tiles(self, images):
         """images [N, 3, H, W] -> fingerprints [N, C, h, w] (one vector per tile)."""
-        outputs = self.network(images.to(DEV, DTYPE, memory_format=MEMORY_FORMAT)).values()
-        feats = [F.avg_pool2d(o, 3, 1, 1) for o in outputs]
-        size = feats[0].shape[-2:]
-        feats = [feats[0]] + [F.interpolate(f, size=size, mode='bilinear', align_corners=False) for f in feats[1:]]
-        return torch.cat(feats, dim=1)
+        return combine_layers(self.network(images.to(DEV, DTYPE, memory_format=MEMORY_FORMAT)).values())
 
     def describe_files(self, files, batch_size=16):
         return torch.cat([self.describe_tiles(load_images(files[i:i + batch_size], self.config['img_size']))
@@ -154,6 +147,22 @@ class PatchCore:
         """Returns (model, the full saved dict)."""
         state = torch.load(path, map_location='cpu')
         return cls(state['config'], state['bank']), state
+
+
+def make_network(config):
+    """The frozen network, 32-bit on the CPU; it returns only the outputs of the needed layers (the layers after
+    them are never run)."""
+    network = getattr(torchvision.models, config['backbone'])(weights=config['weights'])
+    return create_feature_extractor(network, config['layers']).eval()
+
+
+def combine_layers(outputs):
+    """The network's layer outputs -> fingerprints [N, C, h, w]: each tile averaged with its neighbours, the deeper
+    (smaller) layers enlarged to the first one's grid, all stacked."""
+    feats = [F.avg_pool2d(o, 3, 1, 1) for o in outputs]
+    size = feats[0].shape[-2:]
+    feats = [feats[0]] + [F.interpolate(f, size=size, mode='bilinear', align_corners=False) for f in feats[1:]]
+    return torch.cat(feats, dim=1)
 
 
 def squared_norms(bank):

@@ -37,6 +37,18 @@ LINE_SIZE = 640     # image size the line sends (Neuron2ModelSize)
 LINE_MARGIN = 5     # black border the line puts around every image (Neuron2RuntimeWorkspace.MARGIN)
 
 
+def from_line(image, img_size, mean, std):
+    """The line's image [N, 3, H, W], 0-1 -> the network's input [N, 3, img_size, img_size].
+
+    The line blacks out the outer LINE_MARGIN px, which the bank never saw (AUROC 0.87 -> 0.65 on jagermeister):
+    they are refilled from the nearest pixels inside.
+    """
+    m = LINE_MARGIN
+    image = F.pad(image[:, :, m:-m, m:-m], [m] * 4, mode='replicate')
+    x = F.interpolate(image, size=img_size, mode='bilinear', align_corners=False)
+    return (x - mean) / std
+
+
 class CapScorer(torch.nn.Module):
     """PatchCore's check of a cap as one network: raw image in, score, verdict and heat map out."""
 
@@ -45,8 +57,10 @@ class CapScorer(torch.nn.Module):
         c = model.config
         self.model = model   # describe_tiles runs model.network, registered below so it is exported
         self.network = model.network
-        self.img_size, self.blur_pad, self.threshold = c['img_size'], c['blur_kernel'] // 2, threshold
-        self.scale = 0.5 / threshold   # distance -> line score: the threshold lands on 0.5
+        self.img_size, self.blur_pad = c['img_size'], c['blur_kernel'] // 2
+        # stored values (not constants), so the line's build_model.py can swap them like the bank
+        self.register_buffer('threshold', torch.tensor(threshold, dtype=torch.float32, device=DEV))
+        self.register_buffer('scale', torch.tensor(0.5 / threshold, dtype=torch.float32, device=DEV))   # threshold -> 0.5
         self.register_buffer('mean', MEAN)
         self.register_buffer('std', STD)
         self.register_buffer('bank', model.bank)
@@ -61,12 +75,7 @@ class CapScorer(torch.nn.Module):
         self.register_buffer('blur', _get_gaussian_kernel2d(k, [c['blur_sigma']] * 2, torch.float32, DEV)[None, None])
 
     def forward(self, image):
-        # the line blacks out the outer LINE_MARGIN px, which the bank never saw (AUROC 0.87 -> 0.65 on jagermeister):
-        # refill them from the nearest pixels inside
-        m = LINE_MARGIN
-        image = F.pad(image[:, :, m:-m, m:-m], [m] * 4, mode='replicate')
-        x = F.interpolate(image, size=self.img_size, mode='bilinear', align_corners=False)
-        fp = self.model.describe_tiles((x - self.mean) / self.std)
+        fp = self.model.describe_tiles(from_line(image, self.img_size, self.mean, self.std))
         N, C, H, W = fp.shape
         tiles = fp.permute(0, 2, 3, 1).reshape(N, H * W, C)
         heatmap = nearest_distance_short(tiles, self.bank, self.recipe, self.short_bank, self.short_norm).view(N, H, W)

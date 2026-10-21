@@ -1,0 +1,12 @@
+{
+  "threshold": 1.63,
+  "coreset_ratio": 0.05,
+  "coreset_dims": 128,
+  "search_dims": 256,
+  "cap_radius": 0.45,
+  "img_size": 641,
+  "line_size": 512,
+  "line_margin": 5,
+  "min_images": 5,
+  "seed": 0
+}

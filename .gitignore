@@ -12,3 +12,8 @@ src/banks/*.onnx
 
 # inference results: heat maps, images, report (rebuild with src/common/validation/infer.py + visualize.py)
 src/inferenced-results/
+
+# the bundle and what makes it (rebuild with src/production-deployable/package.py)
+src/bundle/
+src/production-deployable/.cache/
+src/production-deployable/models/

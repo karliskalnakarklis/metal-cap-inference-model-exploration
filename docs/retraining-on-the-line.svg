@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 540" width="1060" height="540" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#444"/>
+    </marker>
+    <style>
+      .group { stroke-width: 2; rx: 14; }
+      .box { fill: #ffffff; stroke-width: 1.5; rx: 8; }
+      .title { font-size: 17px; font-weight: 700; fill: #222; }
+      .name { font-size: 15px; font-weight: 600; fill: #222; text-anchor: middle; }
+      .sub { font-size: 13px; fill: #555; text-anchor: middle; }
+      .path { font-family: Consolas, Menlo, monospace; font-size: 12.5px; fill: #333; }
+      .label { font-size: 13px; fill: #222; font-weight: 600; }
+      .flow { stroke: #444; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+    </style>
+  </defs>
+
+  <rect width="1060" height="540" fill="#ffffff"/>
+
+  <!-- IMD Vista V5 -->
+  <rect class="group" x="20" y="20" width="440" height="260" fill="#eaf2fb" stroke="#3b6ea8"/>
+  <text class="title" x="40" y="47">IMD Vista V5 (Java)</text>
+  <rect class="box" x="40" y="66" width="170" height="84" stroke="#3b6ea8"/>
+  <text class="name" x="125" y="99">GUI</text>
+  <text class="sub" x="125" y="120">Teach button</text>
+  <text class="sub" x="125" y="137">model dropdown</text>
+  <rect class="box" x="270" y="66" width="170" height="84" stroke="#3b6ea8"/>
+  <text class="name" x="355" y="99">RT backend</text>
+  <text class="sub" x="355" y="120">TeachNeuron2Anomaly</text>
+  <text class="sub" x="355" y="137">teach + build task</text>
+  <line class="flow" x1="210" y1="108" x2="268" y2="108"/>
+  <text class="sub" x="240" y="100">Teach</text>
+  <rect class="box" x="40" y="178" width="400" height="82" stroke="#3b6ea8"/>
+  <text class="name" x="240" y="211">Neuron2 anomaly step</text>
+  <text class="sub" x="240" y="233">inspects every cap with the selected model</text>
+
+  <!-- images -->
+  <rect class="group" x="600" y="20" width="440" height="260" fill="#eef7ee" stroke="#4e8a4e"/>
+  <text class="title" x="620" y="47">Images</text>
+  <rect class="box" x="620" y="62" width="400" height="80" stroke="#4e8a4e"/>
+  <text class="path" x="820" y="94" text-anchor="middle">E:\neuron\patchcore-staging\</text>
+  <text class="sub" x="820" y="118">taught images while the model is built</text>
+  <rect class="box" x="620" y="180" width="400" height="80" stroke="#4e8a4e"/>
+  <text class="path" x="820" y="212" text-anchor="middle">E:\neuron\patchcore\</text>
+  <text class="sub" x="820" y="236">images of the last model built</text>
+  <line class="flow" x1="820" y1="142" x2="820" y2="178"/>
+  <text class="sub" x="830" y="165" style="text-anchor: start">on success</text>
+
+  <!-- models -->
+  <rect class="group" x="20" y="360" width="440" height="160" fill="#fdf3e7" stroke="#c77b2a"/>
+  <text class="title" x="40" y="387">Models</text>
+  <rect class="box" x="40" y="410" width="400" height="80" stroke="#c77b2a"/>
+  <text class="path" x="240" y="443" text-anchor="middle">D:\projects\imdvista-v5\config\Karl-Config\neuron\</text>
+  <text class="sub" x="240" y="467">e.g. 21-10-2026-14-30-05-neuron-model-001.onnx</text>
+  <!-- memory bank builder -->
+  <rect class="group" x="600" y="360" width="440" height="160" fill="#fdf3e7" stroke="#c77b2a"/>
+  <text class="title" x="620" y="387">Memory bank builder</text>
+  <rect class="box" x="620" y="410" width="400" height="80" stroke="#c77b2a"/>
+  <text class="path" x="820" y="443" text-anchor="middle">D:\IMDprograms\Neuron\PatchCore\</text>
+  <text class="sub" x="820" y="467">300 MB, own Python</text>
+
+  <!-- 1: RT saves the images -->
+  <line class="flow" x1="440" y1="100" x2="618" y2="100"/>
+  <text class="label" x="530" y="90" text-anchor="middle">1 save images</text>
+
+  <!-- 2: RT starts the builder -->
+  <line class="flow" x1="440" y1="140" x2="618" y2="430"/>
+  <text class="label" x="572" y="326">2 start builder</text>
+
+  <!-- 3: builder reads the images -->
+  <line class="flow" x1="820" y1="410" x2="820" y2="282"/>
+  <text class="label" x="832" y="324">3 read images</text>
+
+  <!-- 4: builder writes the model -->
+  <line class="flow" x1="620" y1="450" x2="442" y2="450"/>
+  <text class="label" x="531" y="440" text-anchor="middle">4 write model</text>
+
+  <!-- 5: the step loads the model -->
+  <line class="flow" x1="240" y1="280" x2="240" y2="408"/>
+  <text class="label" x="228" y="326" text-anchor="end">5 load model</text>
+</svg>
