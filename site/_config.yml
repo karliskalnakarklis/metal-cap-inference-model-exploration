@@ -1,0 +1,6 @@
+title: Finding print defects on metal caps with PatchCore
+eyebrow: Metal cap inspection · PatchCore
+markdown: kramdown
+kramdown:
+  input: GFM
+  hard_wrap: false

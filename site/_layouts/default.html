@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light only">
+  <title>{{ site.title }}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ '/assets/style.css' | relative_url }}?v={{ site.time | date: '%s' }}">
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-inner">
+      <p class="eyebrow">{{ site.eyebrow }}</p>
+      <h1 id="hero-title">{{ site.title }}</h1>
+    </div>
+  </header>
+
+  <main class="layout">
+    <article id="content">
+      {{ content }}
+    </article>
+  </main>
+
+  <footer class="footer">Updated {{ site.time | date: "%-d %B %Y" }}</footer>
+
+  <script>
+    // Move the README's first heading into the header band.
+    var article = document.getElementById('content');
+    var h1 = article.querySelector('h1');
+    if (h1) {
+      document.getElementById('hero-title').textContent = h1.textContent;
+      // The paragraph right under the title is the author line: show it in the header too.
+      var byline = h1.nextElementSibling;
+      if (byline && byline.tagName === 'P') {
+        byline.className = 'byline';
+        document.querySelector('.hero-inner').appendChild(byline);
+      }
+      h1.remove();
+    }
+
+    // Table of contents, placed after the abstract (or at the top if there is none).
+    var heads = article.querySelectorAll('h2[id], h3[id]');
+    if (heads.length > 2) {
+      var toc = document.createElement('nav');
+      toc.className = 'toc';
+      toc.innerHTML = '<p class="toc-label">Contents</p>';
+      var ol = document.createElement('ol');
+      var sub = null;
+      heads.forEach(function (h) {
+        if (h.id === 'abstract') return;
+        var li = document.createElement('li');
+        var a = document.createElement('a');
+        a.href = '#' + h.id;
+        a.textContent = h.textContent;
+        li.appendChild(a);
+        if (h.tagName === 'H3' && ol.lastElementChild) {
+          if (!sub || sub.parentNode !== ol.lastElementChild) {
+            sub = document.createElement('ol');
+            ol.lastElementChild.appendChild(sub);
+          }
+          sub.appendChild(li);
+        } else {
+          ol.appendChild(li);
+        }
+      });
+      toc.appendChild(ol);
+      var firstSection = Array.prototype.find.call(article.querySelectorAll('h2'), function (h) { return h.id !== 'abstract'; });
+      article.insertBefore(toc, firstSection || article.firstChild);
+    }
+
+    // Images: a click opens them full screen.
+    var viewer = document.createElement('div');
+    viewer.className = 'viewer';
+    viewer.innerHTML = '<button class="viewer-close" aria-label="Close">×</button><img alt="">';
+    document.body.appendChild(viewer);
+    var viewerImg = viewer.querySelector('img');
+    function closeViewer() { viewer.classList.remove('open'); document.body.style.overflow = ''; }
+    viewer.addEventListener('click', closeViewer);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeViewer(); });
+    article.querySelectorAll('img').forEach(function (img) {
+      img.addEventListener('click', function () {
+        viewerImg.src = img.src; viewerImg.alt = img.alt;
+        viewer.classList.add('open'); document.body.style.overflow = 'hidden';
+      });
+    });
+
+    // Wide tables scroll sideways on phones instead of breaking the page.
+    article.querySelectorAll('table').forEach(function (t) {
+      var wrap = document.createElement('div');
+      wrap.className = 'table-wrap';
+      t.parentNode.insertBefore(wrap, t);
+      wrap.appendChild(t);
+    });
+  </script>
+</body>
+</html>

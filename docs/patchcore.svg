@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 400" width="1060" height="400" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#444"/>
+    </marker>
+    <style>
+      .group { stroke-width: 2; rx: 14; }
+      .box { fill: #ffffff; stroke-width: 1.5; rx: 8; }
+      .title { font-size: 17px; font-weight: 700; fill: #222; }
+      .name { font-size: 15px; font-weight: 600; fill: #222; text-anchor: middle; }
+      .sub { font-size: 13px; fill: #555; text-anchor: middle; }
+      .flow { stroke: #444; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+    </style>
+  </defs>
+
+  <rect width="1060" height="400" fill="#ffffff"/>
+
+  <!-- building the bank -->
+  <rect class="group" x="15" y="15" width="1030" height="160" fill="#e6f4f2" stroke="#01917e"/>
+  <text class="title" x="35" y="42">1. Build the memory bank (good caps only, once per design)</text>
+
+  <rect class="box" x="30" y="62" width="180" height="90" stroke="#01917e"/>
+  <text class="name" x="120" y="97">Good caps</text>
+  <text class="sub" x="120" y="119">upright, 641 × 641 px</text>
+
+  <rect class="box" x="235" y="62" width="180" height="90" stroke="#01917e"/>
+  <text class="name" x="325" y="97">Frozen network</text>
+  <text class="sub" x="325" y="119">wide_resnet50_2</text>
+  <text class="sub" x="325" y="136">layer2 + layer3</text>
+
+  <rect class="box" x="440" y="62" width="180" height="90" stroke="#01917e"/>
+  <text class="name" x="530" y="97">Tile descriptions</text>
+  <text class="sub" x="530" y="119">81 × 81 tiles per cap</text>
+  <text class="sub" x="530" y="136">1,536 numbers each</text>
+
+  <rect class="box" x="645" y="62" width="180" height="90" stroke="#01917e"/>
+  <text class="name" x="735" y="97">Greedy coreset</text>
+  <text class="sub" x="735" y="119">keep the 5% that</text>
+  <text class="sub" x="735" y="136">cover all good tiles</text>
+
+  <rect class="box" x="850" y="62" width="180" height="90" stroke="#01917e" stroke-width="2.5"/>
+  <text class="name" x="940" y="97">Memory bank</text>
+  <text class="sub" x="940" y="119">good tiles</text>
+
+  <line class="flow" x1="210" y1="107" x2="233" y2="107"/>
+  <line class="flow" x1="415" y1="107" x2="438" y2="107"/>
+  <line class="flow" x1="620" y1="107" x2="643" y2="107"/>
+  <line class="flow" x1="825" y1="107" x2="848" y2="107"/>
+
+  <!-- scoring a cap -->
+  <rect class="group" x="15" y="215" width="1030" height="170" fill="#eaf2fb" stroke="#3b6ea8"/>
+  <text class="title" x="35" y="242">2. Score a cap on the line (every cap)</text>
+
+  <rect class="box" x="30" y="268" width="180" height="90" stroke="#3b6ea8"/>
+  <text class="name" x="120" y="303">New cap</text>
+  <text class="sub" x="120" y="325">upright, 641 × 641 px</text>
+
+  <rect class="box" x="235" y="268" width="180" height="90" stroke="#3b6ea8"/>
+  <text class="name" x="325" y="303">Same network</text>
+  <text class="sub" x="325" y="325">same tile descriptions</text>
+
+  <rect class="box" x="440" y="268" width="180" height="90" stroke="#3b6ea8"/>
+  <text class="name" x="530" y="303">Nearest good tile</text>
+  <text class="sub" x="530" y="325">distance of each tile</text>
+  <text class="sub" x="530" y="342">to the bank</text>
+
+  <rect class="box" x="645" y="268" width="180" height="90" stroke="#3b6ea8"/>
+  <text class="name" x="735" y="303">Heat map</text>
+  <text class="sub" x="735" y="325">81 × 81 distances,</text>
+  <text class="sub" x="735" y="342">enlarged and smoothed</text>
+
+  <rect class="box" x="850" y="268" width="180" height="90" stroke="#3b6ea8" stroke-width="2.5"/>
+  <text class="name" x="940" y="303">Score</text>
+  <text class="sub" x="940" y="325">worst spot in the cap</text>
+  <text class="sub" x="940" y="342">above threshold = bad</text>
+
+  <line class="flow" x1="210" y1="313" x2="233" y2="313"/>
+  <line class="flow" x1="415" y1="313" x2="438" y2="313"/>
+  <line class="flow" x1="620" y1="313" x2="643" y2="313"/>
+  <line class="flow" x1="825" y1="313" x2="848" y2="313"/>
+
+  <!-- bank feeds the search -->
+  <path class="flow" d="M940,152 L940,196 L530,196 L530,266"/>
+  <rect x="685" y="186" width="100" height="20" fill="#ffffff"/>
+  <text class="sub" x="735" y="201">compare with</text>
+</svg>
