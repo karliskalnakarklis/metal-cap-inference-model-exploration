@@ -6,7 +6,7 @@
 
 ## Abstract
 
-Metal screw caps for wine and spirit bottles carry a printed logo or text on top, and the print is inspected by a camera on the production line. Every cap has to be sorted for defects within 10–15 ms, and defects are uniquely different, so the model should only learn from good caps. We tested **PatchCore** [[1]](#ref-1) on four cap designs: it remembers small tiles of good caps, and a cap has a defect when one of its tiles looks like none of them. It separates good caps from defective ones on all four designs (AUROC 0.81–0.91, where 1.0 is perfect and 0.5 is guessing) in about 10 ms per cap. The model runs in IMD Vista V5, and the line can now also build its own model: the operator teaches good caps, and about 5 seconds later the new model appears in V5's model list.
+Metal screw caps for wine and spirit bottles carry a printed logo or text on top, and the print is inspected by a camera on the production line. Every cap has to be sorted for defects within 10–15 ms, and defects are uniquely different, so the model should only learn from good caps. We tested **PatchCore** [[1]](#ref-1) on four cap designs: it remembers small tiles of good caps, and a cap has a defect when one of its tiles looks like none of them. It separates good caps from defective ones on all four designs (AUROC 0.81–0.91, where 1.0 is perfect and 0.5 is guessing) in about 10 ms per cap. These values are measured against one expert's strict hand sorting, since cosmetic defects have no objective OK/NOK line. The model runs in IMD Vista V5, and the line can now also build its own model: the operator teaches good caps, and about 5 seconds later the new model appears in V5's model list.
 
 ## 1. Introduction
 
@@ -88,7 +88,7 @@ This is how the model judges one cap, and how the score and the threshold are de
 1. **Tile distances.** Each of the 81 × 81 tiles of the cap gets one number: its distance to the closest good tile in the bank. A tile that looks like some good tile has a small distance; a tile that looks like nothing in the bank has a large one.
 2. **Heat map.** These numbers, laid out as the 81 × 81 grid, are the heat map. It is enlarged to the image size and smoothed (Gaussian, sigma 4) so that it lies over the cap.
 3. **Score.** The cap's score is the highest value of the heat map inside the cap circle: its worst spot. One defective spot is enough to reject the cap, however good the rest is.
-4. **Threshold.** The cap is rejected when its score is above the threshold. What the score means, how the threshold is chosen and why it is the main limitation are in [section 9.1](#91-the-threshold).
+4. **Threshold.** The cap is rejected when its score is above the threshold. What the score means and how the threshold is chosen are in [The threshold](#the-threshold), in section 7.
 
 **Defect types.** The examples below are custom printed font caps, with the threshold at 1.90, so all four are rejected. Each image shows the cap after preprocessing (left) and its heat map (right): red to yellow marks the tiles with the largest distances, and the number is the cap's score.
 
@@ -113,7 +113,7 @@ PatchCore is written from scratch in Python with PyTorch (`src/common/patchcore.
 <li><b>Measure</b> AUROC (1.0 = perfect separation of good and defective caps) and the time per cap; pick the OK/NOK threshold.</li>
 </ol>
 
-The threshold is picked by hand for each design with `validation/validate.py` ([section 9.1](#91-the-threshold)). Times were measured on an NVIDIA RTX A4500.
+The threshold is picked by hand for each design with `validation/validate.py` ([The threshold](#the-threshold)). Times were measured on an NVIDIA RTX A4500.
 
 **Where this differs from the paper [[1]](#ref-1):**
 
@@ -128,7 +128,9 @@ The threshold is picked by hand for each design with `validation/validate.py` ([
 
 ## 7. Results
 
-**How the results are measured.** The main measure is AUROC (area under the ROC curve). It answers one question: take one good and one defective cap at random; how often does the defective cap get the higher score? 1.0 means always, so some threshold separates good from defective caps perfectly; 0.5 means no better than tossing a coin. AUROC does not depend on where the threshold is set, so it measures the model itself rather than one setting of it. AUROC is measured only on real caps from the line, sorted by hand. A count of rejected caps would depend on the chosen threshold and on the hand sorting, so it is not reported.
+**How the results are measured.** The model does not decide OK or NOK by itself: it ranks caps by how unusual they look, and the threshold turns that ranking into a decision. The main measure, AUROC (area under the ROC curve), tests the ranking. It answers one question: take one good and one defective cap at random; how often does the defective cap get the higher score? 1.0 means always, so some threshold separates good from defective caps perfectly; 0.5 means no better than tossing a coin. AUROC does not depend on where the threshold is set, so it measures the model itself rather than one setting of it.
+
+**What the test is compared against.** Cosmetic defects have no objective ground truth: where a slight mark becomes a reject is the customer's decision, not a property of the cap. The only reference here is the hand sorting of section 6: real caps from the line, sorted by eye by one person with a strict rule, `OK` for perfect or almost perfect caps and `NOK` for anything with even a slight defect. For many caps the call is ambiguous, and looking again at the caps the model "got wrong", many turned out to be borderline or in the wrong folder. The AUROC values therefore say how well the model's ranking agrees with one strict inspector, not how often it is right; with the folder errors corrected they would likely be somewhat higher. A count of rejected caps would depend on both the chosen threshold and this sorting, so it is not reported.
 
 **PatchCore works for every design, at full image size.** Halving the image is about 3× faster but blurs away small details, which costs a lot on the intricate designs:
 
@@ -141,8 +143,6 @@ The threshold is picked by hand for each design with `validation/validate.py` ([
 | **Average** | **10.3 ms · AUROC 0.873** | **3.7 ms · AUROC 0.803** |
 
 **Simple designs can run at half size.** The custom printed font cap and the man-blob cap have few fine details, so halving the image barely changes the result (AUROC 0.899 → 0.889 and 0.913 → 0.909), while the time per cap drops about 3×, to under 4 ms. For bear-detailed and jagermeister the AUROC falls by 0.10–0.17, so they need the full size. The image size can therefore be chosen for each design: smaller for simple prints when the line needs more speed.
-
-**The labels are subjective.** The caps were sorted by eye with a strict rule: `OK` holds only perfect or almost perfect caps, `NOK` anything with even a slight defect. Where a slight defect starts cannot be measured objectively, and for many caps the call is ambiguous. Looking again at the caps the model "got wrong", many turned out to be borderline or in the wrong folder. The AUROC values are therefore measured against one strict, subjective sorting rather than an objective truth: they are a rough estimate, and the true values are likely somewhat higher. The strict sorting also means the threshold can be raised to tolerate the slightest `NOK` defects ([section 9.1](#91-the-threshold)).
 
 ### How many good caps are needed
 
@@ -158,6 +158,23 @@ Few good caps are enough. The bank was built from 5, 10 and 40 good caps of each
 
 10 good caps give about the same AUROC as 40. The simple designs are already at their best with 5; only bear-detailed, the most intricate print, still gains from more caps. A larger bank also takes longer to search: on average 8.6 ms per cap with 5 good caps and 10.3 ms with 40.
 
+
+### The threshold
+
+The threshold turns the ranking into pass or reject. The values in this paper (1.90 for the custom printed font cap, 1.63 for jagermeister) were picked by hand with `validation/validate.py`, which shows how many good and defective caps are judged right at a chosen threshold and at values near it. They show where the line falls for one strict inspector, not where it should be.
+
+**What the score means.** The score has no unit: it is a distance measured on the 1,536 numbers that describe a tile. 0 would mean every tile of the cap has an exact copy among the good tiles. Good caps never score 0, because each has its own small flaws, so good caps score in a range above 0 and defective caps mostly higher; the threshold is set between the two. V5 shows the score rescaled so that the threshold is 50.
+
+**There is always a gray zone.** Every cap has some small flaw, so by the nature of this method the scores of good and defective caps overlap in the middle; by visual assessment, about 10% of the caps in this research fell into it. For example, a good cap and a defective cap can score almost the same. Here the threshold for the custom printed font cap is set to 1.90: the good cap (1.88) passes and the scratched cap (1.91) is rejected. At 1.92 the scratch would pass; at 1.87 the good cap would be rejected. The good cap is not flawless either: its heat map shows a small spot at the top left.
+
+<div class="gallery">
+<figure><img src="docs/images/ok.png" alt="Good cap, score 1.88"><figcaption><b>Good cap</b> · score 1.88 · passes<br>A small spot at the top left, below the threshold.</figcaption></figure>
+<figure><img src="docs/images/scratch.png" alt="Scratch, score 1.91"><figcaption><b>Scratch</b> · score 1.91 · rejected<br>A thin scratch at the left of the print, just above the threshold.</figcaption></figure>
+</div>
+
+**How strict to be is a choice.** Because `NOK` includes even slight defects, many `NOK` caps carry defects that a customer may accept. A lower threshold rejects even these, and more good caps with them; a higher threshold tolerates more of the slight defects and rejects fewer good caps. No offline test can say which is right: it depends on what the customer counts as a defect.
+
+**The same holds for the classic program.** Its tolerances are also set by hand on the line, against the same judgement. PatchCore does not remove that judgement; it reduces it from 11 tuned steps to one setting. Where to draw the line has to be decided for each line.
 
 ## 8. Deployment
 
@@ -212,22 +229,7 @@ If the task succeeds, the taught images replace `E:\neuron\patchcore\` and teach
 
 ## 9. Limitations
 
-### 9.1 The threshold
-
-The main limitation is setting a threshold that rejects defective caps and tolerates good ones. Section 5 ends with one score per cap; this section is about where to draw the line between pass and reject.
-
-**What the score means.** The score has no unit: it is a distance measured on the 1,536 numbers that describe a tile. 0 would mean every tile of the cap has an exact copy among the good tiles. Good caps never score 0, because each has its own small flaws, so good caps score in a range above 0 and defective caps mostly higher; the threshold is set between the two. V5 shows the score rescaled so that the threshold is 50.
-
-**There is always a gray zone.** Every cap has some small flaw, so by the nature of this method the scores of good and defective caps overlap in the middle; by visual assessment, about 10% of the caps in this research fell into it. For example, a good cap and a defective cap can score almost the same. Here the threshold for the custom printed font cap is set to 1.90: the good cap (1.88) passes and the scratched cap (1.91) is rejected. At 1.92 the scratch would pass; at 1.87 the good cap would be rejected. The good cap is not flawless either: its heat map shows a small spot at the top left.
-
-<div class="gallery">
-<figure><img src="docs/images/ok.png" alt="Good cap, score 1.88"><figcaption><b>Good cap</b> · score 1.88 · passes<br>A small spot at the top left, below the threshold.</figcaption></figure>
-<figure><img src="docs/images/scratch.png" alt="Scratch, score 1.91"><figcaption><b>Scratch</b> · score 1.91 · rejected<br>A thin scratch at the left of the print, just above the threshold.</figcaption></figure>
-</div>
-
-**How strict to be is a choice.** The labels the threshold is tuned on are subjective ([section 7](#7-results)): `OK` holds only perfect or almost perfect caps, `NOK` anything with even a slight defect. Many `NOK` caps therefore carry defects that a customer may accept. A lower threshold rejects even these, and more good caps with them; a higher threshold tolerates more of the slight `NOK` defects and rejects fewer good caps. The threshold is picked by hand for each design: `validation/validate.py` shows how many good and defective caps are judged right at a chosen threshold and at values near it. Where to draw the line has to be decided for each line.
-
-### 9.2 Teaching and preprocessing
+**Threshold.** The line between OK and NOK cannot be tested offline: there is no objective reference, only one person's strict sorting ([The threshold](#the-threshold)). The threshold can only be set, and checked, on the line, against what the customer counts as a defect.
 
 **Teaching.** The model takes whatever the operator teaches as good. If the operator teaches defective caps, their defects go into the memory bank as normal tiles, and the same kind of defect is no longer rejected. Even one taught cap with a mild defect can ruin the model, so the operator has to select good caps only.
 
@@ -237,7 +239,7 @@ The main limitation is setting a threshold that rejects defective caps and toler
 
 ## 10. Conclusion
 
-PatchCore separates good caps from defective ones on all four designs (AUROC 0.81–0.91) at full resolution in about 10 ms per cap, using only good caps. The model runs in V5 as one ONNX file, and the line can build a new one from taught good caps in about 5 seconds. This meets customer requirements: the operator only teaches the model good caps, with no hand-tuned program.
+PatchCore separates good caps from defective ones on all four designs (AUROC 0.81–0.91) at full resolution in about 10 ms per cap, using only good caps. The model runs in V5 as one ONNX file, and the line can build a new one from taught good caps in about 5 seconds. This meets customer requirements: the operator only teaches the model good caps, with no hand-tuned program. What stays open is the OK/NOK line itself: it has no objective reference, so it is set on each line to what the customer counts as a defect.
 
 ## References
 
