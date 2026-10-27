@@ -88,7 +88,7 @@ This is how the model judges one cap, and how the score and the threshold are de
 1. **Tile distances.** Each of the 81 × 81 tiles of the cap gets one number: its distance to the closest good tile in the bank. A tile that looks like some good tile has a small distance; a tile that looks like nothing in the bank has a large one.
 2. **Heat map.** These numbers, laid out as the 81 × 81 grid, are the heat map. It is enlarged to the image size and smoothed (Gaussian, sigma 4) so that it lies over the cap.
 3. **Score.** The cap's score is the highest value of the heat map inside the cap circle: its worst spot. One defective spot is enough to reject the cap, however good the rest is.
-4. **Threshold.** The cap is rejected when its score is above the threshold. What the score means and how the threshold is chosen are in [The threshold](#the-threshold), in section 7.
+4. **Threshold.** The cap is rejected when its score is above the threshold. What the score means and how the threshold is set on the line are in [section 8](#8-the-threshold).
 
 **Defect types.** The examples below are custom printed font caps, with the threshold at 1.90, so all four are rejected. Each image shows the cap after preprocessing (left) and its heat map (right): red to yellow marks the tiles with the largest distances, and the number is the cap's score.
 
@@ -110,10 +110,10 @@ PatchCore is written from scratch in Python with PyTorch (`src/common/patchcore.
 <li><b>Split</b> the caps into train and validation (<code>split_data.py</code>): train holds only good caps (3/4 of them, at random); validation holds the other good caps and all defective caps.</li>
 <li><b>Build the bank</b> (<code>build_bank.py</code>): a frozen <code>wide_resnet50_2</code> cuts each good cap into 81 × 81 tiles of 1,536 numbers; the most representative 5% of all tiles are kept.</li>
 <li><b>Score</b> each validation cap: every tile's distance to its closest good tile gives a heat map; the cap's score is its worst spot inside the cap.</li>
-<li><b>Measure</b> AUROC (1.0 = perfect separation of good and defective caps) and the time per cap; pick the OK/NOK threshold.</li>
+<li><b>Measure</b> AUROC (1.0 = perfect separation of good and defective caps) and the time per cap.</li>
 </ol>
 
-The threshold is picked by hand for each design with `validation/validate.py` ([The threshold](#the-threshold)). Times were measured on an NVIDIA RTX A4500.
+Times were measured on an NVIDIA RTX A4500.
 
 **Where this differs from the paper [[1]](#ref-1):**
 
@@ -159,13 +159,15 @@ Few good caps are enough. The bank was built from 5, 10 and 40 good caps of each
 10 good caps give about the same AUROC as 40. The simple designs are already at their best with 5; only bear-detailed, the most intricate print, still gains from more caps. A larger bank also takes longer to search: on average 8.6 ms per cap with 5 good caps and 10.3 ms with 40.
 
 
-### The threshold
+## 8. The threshold
 
-The threshold turns the ranking into pass or reject. The values in this paper (1.90 for the custom printed font cap, 1.63 for jagermeister) were picked by hand with `validation/validate.py`, which shows how many good and defective caps are judged right at a chosen threshold and at values near it. They show where the line falls for one strict inspector, not where it should be.
+The threshold turns the ranking into pass or reject. It is the one value of the model that is not learned from caps: it is set for each line by the person who configures the system ([section 8.3](#83-setting-the-threshold-on-the-line)).
+
+### 8.1 Why there is no right value
 
 **What the score means.** The score has no unit: it is a distance measured on the 1,536 numbers that describe a tile. 0 would mean every tile of the cap has an exact copy among the good tiles. Good caps never score 0, because each has its own small flaws, so good caps score in a range above 0 and defective caps mostly higher; the threshold is set between the two. V5 shows the score rescaled so that the threshold is 50.
 
-**There is always a gray zone.** Every cap has some small flaw, so by the nature of this method the scores of good and defective caps overlap in the middle; by visual assessment, about 10% of the caps in this research fell into it. For example, a good cap and a defective cap can score almost the same. Here the threshold for the custom printed font cap is set to 1.90: the good cap (1.88) passes and the scratched cap (1.91) is rejected. At 1.92 the scratch would pass; at 1.87 the good cap would be rejected. The good cap is not flawless either: its heat map shows a small spot at the top left.
+**There is always a gray zone.** Every cap has some small flaw, so by the nature of this method the scores of good and defective caps overlap in the middle; by visual assessment, about 10% of the caps in this research fell into it. For example, a good cap and a defective cap can score almost the same. With the threshold at 1.90, the good custom printed font cap below (1.88) passes and the scratched one (1.91) is rejected. At 1.92 the scratch would pass; at 1.87 the good cap would be rejected. The good cap is not flawless either: its heat map shows a small spot at the top left.
 
 <div class="gallery">
 <figure><img src="docs/images/ok.png" alt="Good cap, score 1.88"><figcaption><b>Good cap</b> · score 1.88 · passes<br>A small spot at the top left, below the threshold.</figcaption></figure>
@@ -176,19 +178,32 @@ The threshold turns the ranking into pass or reject. The values in this paper (1
 
 **The same holds for the classic program.** Its tolerances are also set by hand on the line, against the same judgement. PatchCore does not remove that judgement; it reduces it from 11 tuned steps to one setting. Where to draw the line has to be decided for each line.
 
-## 8. Deployment
+### 8.2 Try it yourself
+
+The validation caps of all four designs can be browsed at any threshold in the [interactive threshold explorer](https://karliskalnakarklis.github.io/metal-cap-inference-model-exploration/docs/threshold/text-custom-font/report.html). Move the slider, and the page shows which good caps would be rejected and which defective caps would pass, each with its heat map. The caps carry the labels of the hand sorting, so the counts on the page show agreement with that sorting, not what is right ([section 7](#7-results)). The page is made by `src/common/validation/visualize.py` from the stored heat maps, and uses the designs' names from the code.
+
+### 8.3 Setting the threshold on the line
+
+The threshold is what gets deployed, and the person who configures the system sets it:
+
+- **Stored in the model.** Every model carries a threshold distance in its ONNX file: 1.63 for the jagermeister model ([section 9.1](#91-manual-export-the-onnx-file-and-place-it-in-v5)) and for every model built on the line (`settings.json`, [section 9.2](#92-retraining-on-the-line)).
+- **Shown as 50 in V5.** The model gives V5 the score rescaled so that the stored threshold is 0.5, and V5 shows it × 100. A score of 50 is exactly at the stored threshold, and scores stop at 100, twice the stored threshold (a distance of 3.26 at 1.63).
+- **Set as a tolerance.** In the Neuron2 anomaly step, a cap is rejected when its score is above the tolerance. 50 keeps the stored threshold, a lower value is stricter and a higher one tolerates more. A distance of 1.90, for example, is a tolerance of about 58 on a model with 1.63 stored. The model does not have to be rebuilt.
+- **Set by looking at caps.** There is no right value to look up (section 8.1), so the tolerance is set for each design and line by looking at the rejected caps and the passed caps near it, until the rejects match what the customer counts as a defect.
+
+## 9. Deployment
 
 There are two ways to get a model into V5. Both give the same kind of ONNX file, and V5 runs both the same way.
 
-### 8.1 Manual: export the ONNX file and place it in V5
+### 9.1 Manual: export the ONNX file and place it in V5
 
 This is how the jagermeister model is deployed, as a trial. We connect to the customer's machine and place the model by hand. The result is the same model as with retraining on the line, but the steps are not made for the operator. `src/export/export_onnx.py` turns the bank into one ONNX file, `src/banks/jagermeister_v1.onnx`, which is copied by hand to `D:\projects\imdvista-v5\config\Karl-Config\neuron\jagermeister_v1.onnx` and selected in V5.
 
 - **Input:** the cap image after preprocessing, as V5 sends it, at any size; the model refills V5's 5 px black edge and resizes to 641 px inside.
 - **Outputs:** `pred_score` (0.5 at the threshold, shown by V5 as 50), `pred_label` (1 = defect), `anomaly_map` (81 × 81 heat map) and `pred_mask`.
-- **Threshold:** 1.63, stored in the model.
+- **Threshold:** 1.63, stored in the model and shown by V5 as 50 ([section 8.3](#83-setting-the-threshold-on-the-line)).
 
-### 8.2 Retraining on the line
+### 9.2 Retraining on the line
 
 The line builds its own model from the good caps the operator teaches, with no manual step. Nothing in it is specific to one cap design.
 
@@ -200,7 +215,7 @@ The line builds its own model from the good caps the operator teaches, with no m
 | `features.onnx` | 95 MB | The frozen network that describes the tiles |
 | `template.onnx` | 50 MB | The finished model with an empty slot for the bank and the threshold |
 | `build_model.py` | < 0.1 MB | Reads the images, builds the bank, writes the ONNX file |
-| `settings.json` | < 0.1 MB | The fixed threshold (1.63), the image sizes and how much of the bank to keep |
+| `settings.json` | < 0.1 MB | The stored threshold (1.63), the image sizes and how much of the bank to keep |
 
 **Directories on the machine:**
 
@@ -227,9 +242,9 @@ If the task succeeds, the taught images replace `E:\neuron\patchcore\` and teach
 
 **Step 5: load model.** The new model appears in the dropdown the next time the step is opened. It is not made active until the operator selects it; then the Neuron2 anomaly step loads it.
 
-## 9. Limitations
+## 10. Limitations
 
-**Threshold.** The line between OK and NOK cannot be tested offline: there is no objective reference, only one person's strict sorting ([The threshold](#the-threshold)). The threshold can only be set, and checked, on the line, against what the customer counts as a defect.
+**Threshold.** The line between OK and NOK cannot be tested offline: there is no objective reference, only one person's strict sorting ([section 8](#8-the-threshold)). The threshold can only be set, and checked, on the line, against what the customer counts as a defect.
 
 **Teaching.** The model takes whatever the operator teaches as good. If the operator teaches defective caps, their defects go into the memory bank as normal tiles, and the same kind of defect is no longer rejected. Even one taught cap with a mild defect can ruin the model, so the operator has to select good caps only.
 
@@ -237,7 +252,7 @@ If the task succeeds, the taught images replace `E:\neuron\patchcore\` and teach
 
 **Same position for every image.** The cap has to sit at the same position and size in every image, so that the mask covers the same area. The preprocessing in V5 has to be set up well.
 
-## 10. Conclusion
+## 11. Conclusion
 
 PatchCore separates good caps from defective ones on all four designs (AUROC 0.81–0.91) at full resolution in about 10 ms per cap, using only good caps. The model runs in V5 as one ONNX file, and the line can build a new one from taught good caps in about 5 seconds. This meets customer requirements: the operator only teaches the model good caps, with no hand-tuned program. What stays open is the OK/NOK line itself: it has no objective reference, so it is set on each line to what the customer counts as a defect.
 
