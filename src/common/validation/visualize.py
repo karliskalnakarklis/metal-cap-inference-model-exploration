@@ -67,8 +67,11 @@ def main():
     print()
 
     designs = sorted(p.parent.name for p in OUT.parent.glob('*/heatmaps.json'))   # for the design switcher
+    auroc_split = float(roc_auc_score(res['folders'] == 'NOK', d))
+    splits = json.loads((OUT / 'splits.json').read_text()) if (OUT / 'splits.json').exists() else None   # splits.py
     data = {'design': DESIGN, 'designs': designs, 'bank': info['bank'], 'built': info['built'], 'tiles': info['bank_tiles'], 'threshold': threshold,
-            'auroc': float(roc_auc_score(res['folders'] == 'NOK', d)), 'caps': caps}
+            'auroc': splits['auroc'] if splits else auroc_split, 'auroc_splits': len(splits['aurocs']) if splits else 0,
+            'auroc_split': auroc_split, 'caps': caps}
     html = (Path(__file__).resolve().parent / 'report_template.html').read_text(encoding='utf-8')
     report = OUT / 'report.html'
     report.write_text(html.replace('__DATA__', json.dumps(data)), encoding='utf-8')

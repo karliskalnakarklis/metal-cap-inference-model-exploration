@@ -111,7 +111,9 @@ function render() {
   const okWrong = good.filter(c => !c.correct), nokWrong = bad.filter(c => !c.correct);
   if (document.activeElement !== thrText) thrText.value = fmt(thr);
   document.getElementById('tiles').innerHTML = [
-    ['AUROC', D.auroc.toFixed(3), 'chance a NOK cap is further than an OK one'],
+    ['AUROC', D.auroc.toFixed(3), D.auroc_splits
+      ? `average of ${D.auroc_splits} random splits of the good caps · the split shown here: ${D.auroc_split.toFixed(3)}`
+      : 'chance a NOK cap is further than an OK one'],
     ['Threshold', fmt(thr), thr === D.threshold ? 'distance · as typed when running' : `changed here · typed ${fmt(D.threshold)}`],
     ['OK caps correct', `${good.length - okWrong.length}/${good.length}`, `${pct(good.length - okWrong.length, good.length)} · ${okWrong.length} not correct`],
     ['NOK caps correct', `${bad.length - nokWrong.length}/${bad.length}`, `${pct(bad.length - nokWrong.length, bad.length)} · ${nokWrong.length} not correct`],
