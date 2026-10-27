@@ -15,8 +15,8 @@ DESIGN = 'text-custom-font'
 SRC = Path(__file__).resolve().parents[1]
 BANK_PATH = SRC / 'banks' / 'text-custom-font_v1.pt'
 CORESET_RATIO = 0.05   # keep 5% of all tiles in the bank (common default is 10%)
-NUM_GOOD = 40          # use this many good caps, spread evenly over train/OK (None = all); on the text cap 40 gives
-                      # the same AUROC as all 88 (within the noise of a bank build) with a ~2x smaller bank
+NUM_GOOD = 35          # use this many good caps, spread evenly over train/OK (None = all); the same for every design
+                      # (jagermeister has 36 in train); more caps give about the same AUROC with a larger, slower bank
 
 
 def main():

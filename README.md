@@ -6,7 +6,7 @@
 
 ## Abstract
 
-Metal screw caps for wine and spirit bottles carry a printed logo or text on top, and the print is inspected by a camera on the production line. Every cap has to be sorted for defects within 10–15 ms, and defects are uniquely different, so the model should only learn from good caps. We tested **PatchCore** [[1]](#ref-1) on four cap designs: it remembers small tiles of good caps, and a cap has a defect when one of its tiles looks like none of them. It separates good caps from defective ones on all four designs (AUROC 0.81–0.91, where 1.0 is perfect and 0.5 is guessing) in about 10 ms per cap. These values are measured against one expert's strict hand sorting, since cosmetic defects have no objective OK/NOK line. The model runs in IMD Vista V5, and the line can now also build its own model: the operator teaches good caps, and about 5 seconds later the new model appears in V5's model list.
+Metal screw caps for wine and spirit bottles carry a printed logo or text on top, and the print is inspected by a camera on the production line. Every cap has to be sorted for defects within 10–15 ms, and defects are uniquely different, so the model should only learn from good caps. We tested **PatchCore** [[1]](#ref-1) on four cap designs: it remembers small tiles of good caps, and a cap has a defect when one of its tiles looks like none of them. It separates good caps from defective ones on all four designs (AUROC 0.77–0.90, where 1.0 is perfect and 0.5 is guessing) in about 10 ms per cap. These values are measured against one expert's strict hand sorting, since cosmetic defects have no objective OK/NOK line. The model runs in IMD Vista V5, and the line can now also build its own model: the operator teaches good caps, and about 5 seconds later the new model appears in V5's model list.
 
 ## 1. Introduction
 
@@ -64,10 +64,10 @@ Each design has good and defective caps; the defective caps are used only to mea
 
 | Cap | Good caps | Defective caps |
 |---|---|---|
-| custom printed font | 117 | 316 |
-| man-blob | 275 | 305 |
-| bear-detailed | 54 | 179 |
-| jagermeister | 47 | 224 |
+| Custom Font Text | 117 | 316 |
+| Man Silhouette | 275 | 304 |
+| Bear on Bicycle | 54 | 179 |
+| Jägermeister | 47 | 224 |
 
 PatchCore needs every cap in the same position, so V5 prepares the image in four steps before the model runs. These four steps are the same as in the classic program; after them, PatchCore is one step where the classic program has 11:
 
@@ -93,13 +93,13 @@ This is how the model judges one cap, and how the score and the threshold are de
 **Defect types.** The examples below are custom printed font caps, with the threshold at 1.90, so all four are rejected. Each image shows the cap after preprocessing (left) and its heat map (right): red to yellow marks the tiles with the largest distances, and the number is the cap's score.
 
 <div class="gallery">
-<figure><img src="docs/images/smudge.png" alt="Smudge, score 3.09"><figcaption><b>Smudge or scratch</b> · score 3.09 · real<br>Dirt, ink or a scratch on the cap surface. Here a smudge below the print.</figcaption></figure>
-<figure><img src="docs/images/overprint.png" alt="Overprint, score 2.20"><figcaption><b>Overprint</b> · score 2.20 · generated<br>Print where there should be none: the top bar of the last character runs too far to the right.</figcaption></figure>
-<figure><img src="docs/images/missing-print.png" alt="Missing print, score 3.03"><figcaption><b>Missing print</b> · score 3.03 · generated<br>Parts of the print are missing: the first and third characters are only faint, broken traces.</figcaption></figure>
+<figure><img src="docs/images/smudge.png" alt="Smudge, score 3.14"><figcaption><b>Smudge or scratch</b> · score 3.14 · real<br>Dirt, ink or a scratch on the cap surface. Here a smudge below the print.</figcaption></figure>
+<figure><img src="docs/images/overprint.png" alt="Overprint, score 2.13"><figcaption><b>Overprint</b> · score 2.13 · generated<br>Print where there should be none: the top bar of the last character runs too far to the right.</figcaption></figure>
+<figure><img src="docs/images/missing-print.png" alt="Missing print, score 3.04"><figcaption><b>Missing print</b> · score 3.04 · generated<br>Parts of the print are missing: the first and third characters are only faint, broken traces.</figcaption></figure>
 <figure><img src="docs/images/distorted-print.png" alt="Distorted print, score 2.66"><figcaption><b>Distorted print</b> · score 2.66 · generated<br>The print is smeared: every character is repeated with a sideways shift.</figcaption></figure>
 </div>
 
-Smudges and scratches are real defects from the line (the `smudge-scratch` class). The other three types were not in the line images; they were tested on images generated with Gemini, which are not part of the AUROC.
+Smudges and scratches are real defects from the line (the `smudge-scratch` class). The other three types were not in the line images; they were tested on images generated with Gemini, 3 of each in the custom printed font cap's validation set.
 
 ## 6. Implementation
 
@@ -132,31 +132,31 @@ Times were measured on an NVIDIA RTX A4500.
 
 **What the test is compared against.** Cosmetic defects have no objective ground truth: where a slight mark becomes a reject is the customer's decision, not a property of the cap. The only reference here is the hand sorting of section 6: real caps from the line, sorted by eye by one person with a strict rule, `OK` for perfect or almost perfect caps and `NOK` for anything with even a slight defect. For many caps the call is ambiguous, and looking again at the caps the model "got wrong", many turned out to be borderline or in the wrong folder. The AUROC values therefore say how well the model's ranking agrees with one strict inspector, not how often it is right; with the folder errors corrected they would likely be somewhat higher. A count of rejected caps would depend on both the chosen threshold and this sorting, so it is not reported.
 
-**PatchCore works for every design, at full image size.** Halving the image is about 3× faster but blurs away small details, which costs a lot on the intricate designs:
+**PatchCore works for every design, at full image size.** Halving the image is about 3× faster but blurs away small details, which costs a lot on the intricate designs. Which good caps end up in the bank and which in validation changes the AUROC, most for the designs with few good caps. So the good caps of each design were split at random 5 times (3/4 for the bank, 1/4 for validation, as in section 6). For each split a bank was built from 35 of its bank caps and scored on that split's validation caps. Each value below is the average of the 5 results:
 
 | Cap | 641 px (used) | ~320 px |
 |---|---|---|
-| custom printed font | 7.9 ms · AUROC 0.899 | 3.2 ms · AUROC 0.889 |
-| man-blob | 13.4 ms · AUROC 0.913 | 3.7 ms · AUROC 0.909 |
-| bear-detailed | 8.2 ms · AUROC 0.810 | 3.3 ms · AUROC 0.709 |
-| jagermeister | 11.7 ms · AUROC 0.871 | 4.4 ms · AUROC 0.703 |
-| **Average** | **10.3 ms · AUROC 0.873** | **3.7 ms · AUROC 0.803** |
+| Custom Font Text | 10.3 ms · AUROC 0.876 | 4.5 ms · AUROC 0.847 |
+| Man Silhouette | 9.9 ms · AUROC 0.897 | 4.0 ms · AUROC 0.893 |
+| Bear on Bicycle | 9.8 ms · AUROC 0.825 | 3.9 ms · AUROC 0.744 |
+| Jägermeister | 10.9 ms · AUROC 0.769 | 2.8 ms · AUROC 0.624 |
+| **Average** | **10.2 ms · AUROC 0.842** | **3.8 ms · AUROC 0.777** |
 
-**Simple designs can run at half size.** The custom printed font cap and the man-blob cap have few fine details, so halving the image barely changes the result (AUROC 0.899 → 0.889 and 0.913 → 0.909), while the time per cap drops about 3×, to under 4 ms. For bear-detailed and jagermeister the AUROC falls by 0.10–0.17, so they need the full size. The image size can therefore be chosen for each design: smaller for simple prints when the line needs more speed.
+**Simple designs can run at half size.** The Custom Font Text cap and the Man Silhouette cap have few fine details, so halving the image changes the result little (AUROC 0.876 → 0.847 and 0.897 → 0.893), while the time per cap drops more than 2×, to about 4 ms. For Bear on Bicycle and Jägermeister the AUROC falls by 0.08–0.15, so they need the full size. The image size can therefore be chosen for each design: smaller for simple prints when the line needs more speed.
 
 ### How many good caps are needed
 
-Few good caps are enough. The bank was built from 5, 10 and 40 good caps of each design, at 641 px:
+Few good caps are enough for the simple designs. The bank was built from 5, 10 and 35 good caps of each design, at 641 px, averaged over the same 5 splits:
 
-| Cap | 5 good caps | 10 good caps | 40 good caps |
+| Cap | 5 good caps | 10 good caps | 35 good caps |
 |---|---|---|---|
-| custom printed font | AUROC 0.898 | AUROC 0.893 | AUROC 0.899 |
-| man-blob | AUROC 0.901 | AUROC 0.905 | AUROC 0.877 |
-| bear-detailed | AUROC 0.773 | AUROC 0.790 | AUROC 0.822 |
-| jagermeister | AUROC 0.852 | AUROC 0.892 | AUROC 0.871 |
-| **Average** | **AUROC 0.856** | **AUROC 0.870** | **AUROC 0.867** |
+| Custom Font Text | AUROC 0.868 | AUROC 0.875 | AUROC 0.876 |
+| Man Silhouette | AUROC 0.894 | AUROC 0.897 | AUROC 0.897 |
+| Bear on Bicycle | AUROC 0.791 | AUROC 0.812 | AUROC 0.825 |
+| Jägermeister | AUROC 0.682 | AUROC 0.743 | AUROC 0.769 |
+| **Average** | **AUROC 0.809** | **AUROC 0.832** | **AUROC 0.842** |
 
-10 good caps give about the same AUROC as 40. The simple designs are already at their best with 5; only bear-detailed, the most intricate print, still gains from more caps. A larger bank also takes longer to search: on average 8.6 ms per cap with 5 good caps and 10.3 ms with 40.
+On the simple designs, 5 or 10 good caps give about the same AUROC as 35. Bear on Bicycle and Jägermeister, the most intricate prints, still gain from more caps. A larger bank also takes longer to search: on average 8.5 ms per cap with 5 good caps and 10.2 ms with 35.
 
 
 ## 8. The threshold
@@ -167,11 +167,11 @@ The threshold turns the ranking into pass or reject. It is the one value of the 
 
 **What the score means.** The score has no unit: it is a distance measured on the 1,536 numbers that describe a tile. 0 would mean every tile of the cap has an exact copy among the good tiles. Good caps never score 0, because each has its own small flaws, so good caps score in a range above 0 and defective caps mostly higher; the threshold is set between the two. V5 shows the score rescaled so that the threshold is 50.
 
-**There is always a gray zone.** Every cap has some small flaw, so by the nature of this method the scores of good and defective caps overlap in the middle; by visual assessment, about 10% of the caps in this research fell into it. For example, a good cap and a defective cap can score almost the same. With the threshold at 1.90, the good custom printed font cap below (1.88) passes and the scratched one (1.91) is rejected. At 1.92 the scratch would pass; at 1.87 the good cap would be rejected. The good cap is not flawless either: its heat map shows a small spot at the top left.
+**There is always a gray zone.** Every cap has some small flaw, so by the nature of this method the scores of good and defective caps overlap in the middle; by visual assessment, about 10% of the caps in this research fell into it. For example, a good cap and a defective cap can score almost the same. With the threshold at 1.90, the good custom printed font cap below (1.87) passes and the scratched one (1.92) is rejected. At 1.93 the scratch would pass; at 1.86 the good cap would be rejected. The good cap is not flawless either: its heat map shows a small spot at the top left.
 
 <div class="gallery">
-<figure><img src="docs/images/ok.png" alt="Good cap, score 1.88"><figcaption><b>Good cap</b> · score 1.88 · passes<br>A small spot at the top left, below the threshold.</figcaption></figure>
-<figure><img src="docs/images/scratch.png" alt="Scratch, score 1.91"><figcaption><b>Scratch</b> · score 1.91 · rejected<br>A thin scratch at the left of the print, just above the threshold.</figcaption></figure>
+<figure><img src="docs/images/ok.png" alt="Good cap, score 1.87"><figcaption><b>Good cap</b> · score 1.87 · passes<br>A small spot at the top left, below the threshold.</figcaption></figure>
+<figure><img src="docs/images/scratch.png" alt="Scratch, score 1.92"><figcaption><b>Scratch</b> · score 1.92 · rejected<br>A thin scratch at the left of the print, just above the threshold.</figcaption></figure>
 </div>
 
 **How strict to be is a choice.** Because `NOK` includes even slight defects, many `NOK` caps carry defects that a customer may accept. A lower threshold rejects even these, and more good caps with them; a higher threshold tolerates more of the slight defects and rejects fewer good caps. No offline test can say which is right: it depends on what the customer counts as a defect.
@@ -254,7 +254,7 @@ If the task succeeds, the taught images replace `E:\neuron\patchcore\` and teach
 
 ## 11. Conclusion
 
-PatchCore separates good caps from defective ones on all four designs (AUROC 0.81–0.91) at full resolution in about 10 ms per cap, using only good caps. The model runs in V5 as one ONNX file, and the line can build a new one from taught good caps in about 5 seconds. This meets customer requirements: the operator only teaches the model good caps, with no hand-tuned program. What stays open is the OK/NOK line itself: it has no objective reference, so it is set on each line to what the customer counts as a defect.
+PatchCore separates good caps from defective ones on all four designs (AUROC 0.77–0.90) at full resolution in about 10 ms per cap, using only good caps. The model runs in V5 as one ONNX file, and the line can build a new one from taught good caps in about 5 seconds. This meets customer requirements: the operator only teaches the model good caps, with no hand-tuned program. What stays open is the OK/NOK line itself: it has no objective reference, so it is set on each line to what the customer counts as a defect.
 
 ## References
 
