@@ -72,7 +72,7 @@
   <rect class="box" x="850" y="268" width="180" height="90" stroke="#3b6ea8" stroke-width="2.5"/>
   <text class="name" x="940" y="303">Score</text>
   <text class="sub" x="940" y="325">worst spot in the cap</text>
-  <text class="sub" x="940" y="342">above threshold = bad</text>
+  <text class="sub" x="940" y="342">above threshold = defect</text>
 
   <line class="flow" x1="210" y1="313" x2="233" y2="313"/>
   <line class="flow" x1="415" y1="313" x2="438" y2="313"/>
