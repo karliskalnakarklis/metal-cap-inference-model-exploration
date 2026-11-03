@@ -199,7 +199,8 @@ There are two ways to get a model into V5. Both give the same kind of ONNX file,
 
 This is how the jagermeister model is deployed, as a trial. We connect to the customer's machine and place the model by hand. The result is the same model as with retraining on the line, but the steps are not made for the operator. `src/export/export_onnx.py` turns the bank into one ONNX file, `src/banks/jagermeister_v1.onnx`, which is copied by hand to `D:\projects\imdvista-v5\config\Karl-Config\neuron\jagermeister_v1.onnx` and selected in V5.
 
-- **Input:** the cap image after preprocessing, as V5 sends it, at any size; the model refills V5's 5 px black edge and resizes to 641 px inside.
+- **Metadata:** what V5 reads when it loads the model: `version` 3.0, which marks it as a PatchCore model, and `image_size` 640, the size V5 scales every cap to.
+- **Input:** the cap image after preprocessing, as V5 sends it; the model refills V5's 5 px black edge and resizes to 641 px inside.
 - **Outputs:** `pred_score` (0.5 at the threshold, shown by V5 as 50), `pred_label` (1 = defect), `anomaly_map` (81 × 81 heat map) and `pred_mask`.
 - **Threshold:** 1.63, stored in the model and shown by V5 as 50 ([section 8.3](#83-setting-the-threshold-on-the-line)).
 
@@ -240,7 +241,7 @@ The line builds its own model from the good caps the operator teaches, with no m
 
 If the task succeeds, the taught images replace `E:\neuron\patchcore\` and teaching is done. If any step fails, the new images and any partly written model are deleted and teaching fails; the previous images and models stay as they were.
 
-**Step 5: load model.** The new model appears in the dropdown the next time the step is opened. It is not made active until the operator selects it; then the Neuron2 anomaly step loads it.
+**Step 5: load model.** The new model appears in the dropdown the next time the step is opened. It is not made active until the operator selects it; then the Neuron2 anomaly step loads it and reads its metadata, as for a model placed by hand ([section 9.1](#91-manual-export-the-onnx-file-and-place-it-in-v5)).
 
 ## 10. Limitations
 
