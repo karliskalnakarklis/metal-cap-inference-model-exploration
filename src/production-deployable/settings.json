@@ -5,7 +5,7 @@
   "search_dims": 256,
   "cap_radius": 0.45,
   "img_size": 641,
-  "line_size": 512,
+  "line_size": 640,
   "line_margin": 5,
   "min_images": 5,
   "seed": 0

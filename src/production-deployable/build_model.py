@@ -7,8 +7,8 @@ Runs on the line PC with the bundle's own Python (numpy, onnxruntime, onnx, Pill
   3. the most representative coreset_ratio of all tiles is kept as the memory bank (+ what the fast search needs),
   4. the bank and the threshold from settings.json fill the empty slot in template.onnx, saved as --out.
 The finished model takes any image size and resizes it to img_size inside, like src/banks/jagermeister_v1.onnx.
-V5 runs it at 512 px (FORCE_PATCH_CORE_MODEL in Neuron2RuntimeWorkspace), so line_size is 512. This assumes the step's
-scaling setting is not "never": V5 then scales every image to 512 before inspection, as line_image does here.
+V5 runs it at the size in its image_size metadata: line_size, 640, as for the hand-made models. This assumes the step's
+scaling setting is not "never": V5 then scales every image to 640 before inspection, as line_image does here.
 Run:  python\\python.exe build_model.py --images E:\\neuron\\patchcore-staging --out <V5 config>\\neuron\\<name>.onnx
 Exit code 0: the model is saved at --out. 1: error, printed on the last line; nothing is left at --out.
 2: wrong arguments.

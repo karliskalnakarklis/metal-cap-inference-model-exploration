@@ -33,8 +33,11 @@ THRESHOLDS = Path(__file__).resolve().parent / 'thresholds.json'   # {"<design>"
 NUM_CHECK = 8   # validation caps to compare ONNX against PatchCore on
 OPSET = 17
 OUTPUTS = ['pred_score', 'pred_label', 'anomaly_map', 'pred_mask']   # this order: the line reads them by position
-LINE_SIZE = 640     # image size the line sends (Neuron2ModelSize)
+LINE_SIZE = 640     # image size the line sends (Neuron2ModelSize), stored as image_size
 LINE_MARGIN = 5     # black border the line puts around every image (Neuron2RuntimeWorkspace.MARGIN)
+# what V5 reads from every model (Neuron2MetaData): version 3.0 or higher makes it a PatchCore model, fed through the
+# input named 'input'; V5 knows no 'patchcore' type, so type only shows in its log
+METADATA = {'batch_size': '1', 'type': 'patchcore', 'version': '3.0', 'creator': 'metal-cap-inference-model-exploration'}
 
 
 def from_line(image, img_size, mean, std):
@@ -144,9 +147,8 @@ def main():
         torch.onnx.export(CapScorer(model, threshold).eval(), (example,), str(onnx_path), dynamo=False,
                           opset_version=OPSET, input_names=['input'], output_names=OUTPUTS,
                           dynamic_axes={'input': {0: 'N', 2: 'H', 3: 'W'}, **{o: {0: 'N'} for o in OUTPUTS}})
-    m = onnx.load(str(onnx_path))   # what the line reads (batch_size, image_size, type) + what is built in
-    onnx.helper.set_model_props(m, {'batch_size': '1', 'image_size': str(LINE_SIZE), 'type': 'patchcore',
-                                    'creator': 'metal-cap-inference-model-exploration',
+    m = onnx.load(str(onnx_path))   # what the line reads (METADATA, image_size) + what is built in
+    onnx.helper.set_model_props(m, {**METADATA, 'image_size': str(LINE_SIZE),
                                     'creation_date': state['built'], 'design': state['design'], 'bank': BANK.name,
                                     'built': state['built'], 'threshold': str(threshold)})
     onnx.save(m, str(onnx_path))

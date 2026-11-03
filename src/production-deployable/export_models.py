@@ -20,7 +20,7 @@ HERE = Path(__file__).resolve().parent
 SRC = HERE.parent
 sys.path[:0] = [str(SRC / 'common'), str(SRC / 'export')]
 from patchcore import DEFAULT_CONFIG, DEV, MEAN, STD, PatchCore, combine_layers, make_network  # noqa: E402
-from export_onnx import LINE_MARGIN, OPSET, OUTPUTS, CapScorer, from_line  # noqa: E402
+from export_onnx import LINE_MARGIN, LINE_SIZE, METADATA, OPSET, OUTPUTS, CapScorer, from_line  # noqa: E402
 
 SETTINGS = HERE / 'settings.json'
 SLOT = ['bank', 'recipe', 'short_bank', 'short_norm', 'threshold', 'scale']   # filled in by build_model.py
@@ -30,6 +30,8 @@ def load_settings():
     settings = json.loads(SETTINGS.read_text(encoding='utf-8'))
     if settings['line_margin'] != LINE_MARGIN:
         raise ValueError(f'settings.json line_margin differs from export_onnx.py ({LINE_MARGIN})')
+    if settings['line_size'] != LINE_SIZE:
+        raise ValueError(f'settings.json line_size differs from export_onnx.py ({LINE_SIZE})')
     return settings
 
 
@@ -84,8 +86,7 @@ def export_template(config, settings, path):
         value = np.zeros(value.shape if name == 'recipe' else (1,) * value.ndim, value.dtype)
         found[name].CopyFrom(numpy_helper.from_array(value, name))
     del m.graph.value_info[:]   # sizes recorded for the stand-in bank; the runtime works them out again
-    onnx.helper.set_model_props(m, {'batch_size': '1', 'type': 'patchcore',   # build_model.py adds image_size
-                                    'creator': 'metal-cap-inference-model-exploration'})
+    onnx.helper.set_model_props(m, METADATA)   # build_model.py keeps it and adds image_size
     onnx.save(m, str(path))
 
 
