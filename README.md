@@ -243,7 +243,147 @@ If the task succeeds, the taught images replace `E:\neuron\patchcore\` and teach
 
 **Step 5: load model.** The new model appears in the dropdown the next time the step is opened. It is not made active until the operator selects it; then the Neuron2 anomaly step loads it and reads its metadata, as for a model placed by hand ([section 9.1](#91-manual-export-the-onnx-file-and-place-it-in-v5)).
 
-## 10. Limitations
+## 10. ONNX performance in production
+
+The 10 ms per cap of [section 7](#7-results) was measured in the sandbox, with PyTorch. This section measures the ONNX model where it is used, inside V5, on 8,005 caps. It also explains why V5 can show 64 ms for the same model, when that happens, and the one driver setting that prevents it.
+
+### 10.1 The test
+
+- **The caps.** A cap design that was not part of the research: 25,331 parts exported from a line as V5 part files, in `E:\images\ImageExport25kJAGER\image_Export_3.3`. 8,005 of them hold an image of the top of the cap (camera 2).
+- **The model.** Built on the line from 23 taught good caps ([section 9.2](#92-retraining-on-the-line)): `03-11-2026-13-34-24-neuron-model-001.onnx`, with a bank of 7,545 tiles and an image size of 512 px in its metadata.
+- **The PC.** V5 runs locally on a development PC with an NVIDIA RTX A4500 (driver 596.72), as in section 6.
+- **Demo mode.** V5 reads the parts from the folder instead of from the camera, each part once. In demo mode the *process interval* in the system settings is the time between two caps: 30 ms, the lowest value, is 2,000 caps per minute.
+
+<div class="gallery">
+<figure><img src="docs/images/v5-demo-mode.png" alt="Demo mode settings in V5 with the image folder"><figcaption><b>Demo mode</b><br>V5 reads the parts from the folder, all once.</figcaption></figure>
+<figure><img src="docs/images/v5-process-interval.png" alt="System settings in V5 with the process interval at 30 ms"><figcaption><b>Process interval</b><br>The time between two caps in demo mode, here 30 ms.</figcaption></figure>
+</div>
+
+**What is measured.** Only the *Neuron duration* of the step "Kamera 2 Druckbild - Neuron v2 Anomaly": the time of the model call itself, the short arrow inside step D below. The camera, the other steps of the module and the time to the valve are not in it. In V5's code the timer runs around one call of the model: the image goes to the graphics card, the model runs, and the score and heat map come back.
+
+<figure class="lead"><img src="docs/images/v5-neuron-duration-definition.png" alt="V5's timing diagram of one part, with the Neuron duration inside one step of the module"><figcaption>V5's timing of one part. The Neuron duration is only the model call inside one step (D) of the module.</figcaption></figure>
+
+### 10.2 Two speeds for the same model
+
+The same model, the same images and the same PC give two very different times, depending only on the process interval:
+
+| Process interval | Caps per minute | Caps measured | Average | Minimum | Maximum |
+|---|---|---|---|---|---|
+| 30 ms | 2,000 | 8,005 | 11.02 ms | 8.47 ms | 208.27 ms |
+| 300 ms | 200 | 1,282 | 64.3 ms | 9.3 ms | 336.8 ms |
+
+<div class="gallery">
+<figure><img src="docs/images/v5-neuron-duration-30ms.png" alt="V5 histogram of the Neuron duration at a process interval of 30 ms, average 11.02 ms"><figcaption><b>Process interval 30 ms</b> · average 11.02 ms<br>All 8,005 caps. 99.9% of them take less than 13.36 ms.</figcaption></figure>
+<figure><img src="docs/images/v5-neuron-duration-300ms.png" alt="V5 histogram of the Neuron duration at a process interval of 300 ms, average 64.3 ms"><figcaption><b>Process interval 300 ms</b> · average 64.3 ms<br>1,282 caps. Only a few caps are still near 10 ms.</figcaption></figure>
+</div>
+
+At 30 ms the ONNX model in V5 is as fast as PyTorch in the sandbox (10.9 ms for Jägermeister in section 7). At 300 ms the caps arrive 10 times less often and each one takes about 6 times longer, although the work per cap is the same.
+
+### 10.3 Why: the graphics card slows down when it has little to do
+
+**How V5 runs the model.** The RT backend loads the ONNX file once with ONNX Runtime 1.16.1, using TensorRT on the graphics card, and warms it up with a few test images. After that every cap is one call of the model. The process interval does not change this call; in demo mode it only sets how long V5 waits before the next cap. So the extra time is spent inside the call, on the graphics card.
+
+**Simulation outside V5.** `src/performance/GpuIdleBench.java` does the same without V5: the same ONNX Runtime files, the same model, 200 of the 8,005 camera images, one image per call at a fixed interval, timed like the Neuron duration. During each run the state of the graphics card was logged every 100 ms with `nvidia-smi`. V5 was not running caps at the same time. The images go in without V5's alignment steps; the model does the same amount of work for every image.
+
+<figure class="lead"><img src="docs/images/gpu-idle-sweep.png" alt="Inference time of every cap at intervals from 0 to 1000 ms; the mean rises from 10 ms to 68 ms"><figcaption>The simulation at nine intervals. Up to 30 ms every cap takes about 10 ms. From 500 ms most caps take 60–80 ms, as in V5.</figcaption></figure>
+
+| Interval between caps | Caps per minute | Average time | GPU load | GPU power |
+|---|---|---|---|---|
+| 0 ms (no wait) | n/a | 9.7 ms | 93% | 162 W |
+| 30 ms | 2,000 | 10.4 ms | 35% | 125 W |
+| 50 ms | 1,200 | 16.1 ms | 34% | 69 W |
+| 100 ms | 600 | 28.7 ms | 36% | 55 W |
+| 150 ms | 400 | 28.8 ms | 27% | 58 W |
+| 200 ms | 300 | 25.8 ms | 19% | 60 W |
+| 300 ms | 200 | 42.0 ms | 21% | 55 W |
+| 500 ms | 120 | 60.1 ms | 11% | 42 W |
+| 1000 ms | 60 | 67.9 ms | 12% | 49 W |
+
+The simulation shows the same two speeds as V5: about 10 ms at 30 ms, and 60–68 ms from 500 ms. At 300 ms the simulation jumps between fast and slow caps (42 ms on average) where V5 stays slow (64.3 ms); where exactly the change happens depends on what else uses the graphics card, such as V5's own screen.
+
+**The cause is the power saving of the graphics card.** The driver lowers the clock of the card when it is mostly idle, and raises it again under load. This shows in the table: between 30 and 100 ms the card stays about 35% busy while its power falls from 125 W to 55 W. It does not finish early and wait; it runs slower. Sorting the caps of the simulation by the state the card was in gives three speeds:
+
+| State of the card | Memory clock | Core clock | Time per cap (median) |
+|---|---|---|---|
+| P2, full speed | 7,601 MHz | about 1,700 MHz | 10.1 ms |
+| P3 | 5,001 MHz | about 650 MHz | 23.7 ms |
+| P5 | 810 MHz | about 700 MHz | 69.3 ms |
+
+The slow state is the one V5 shows at 300 ms: the memory clock falls to about a tenth, and the same model takes 6–7 times longer. Nothing is wrong with the model or with V5.
+
+<figure class="lead"><img src="docs/images/gpu-idle-timeline.png" alt="Inference time and GPU memory clock over 45 seconds: 30 ms, then 300 ms, then 30 ms between caps"><figcaption>One run: 30 ms between caps, then 300 ms, then 30 ms again. Top: the time of every cap. Bottom: the memory clock of the graphics card. The time follows the clock.</figcaption></figure>
+
+After the change to 300 ms the card takes about 4 seconds to step down. Back at 30 ms it is at full speed again after 3 to 7 caps.
+
+### 10.4 What it means for the line
+
+This is what the line sees with the driver at its default setting.
+
+**At line speed the card stays fast.** The line runs about 1,600 caps per minute ([section 1](#1-introduction)). The simulation around that speed:
+
+| Caps per minute | Interval between caps | Average time |
+|---|---|---|
+| 2,000 | 30 ms | 10.3 ms |
+| 1,600 | 38 ms | 11.4 ms |
+| 1,400 | 43 ms | 14.0 ms |
+| 1,200 | 50 ms | 16.5 ms |
+| 1,000 | 60 ms | 13.6 ms |
+| 750 | 80 ms | 22.1 ms |
+
+At 1,600 caps per minute the model takes 11.4 ms. Below that the card starts to save power: 14.0 ms at 1,400 caps per minute and 22.1 ms at 750. A slower line also leaves more time between two caps.
+
+**After a pause the first caps are slow.** When the caps stop, the card steps down; the first 3 to 7 caps after the pause take 20–60 ms each. After a long pause a single cap can take more than 200 ms, which fits the maximum values in V5's two histograms (208 ms and 337 ms).
+
+**Measure in demo mode at 30 ms.** V5's default process interval is 250 ms. A model tested in demo mode at that setting shows the slow time, about 6 times more than the line would see at full speed, unless the driver setting of section 10.5 is on.
+
+### 10.5 The fix: one driver setting
+
+**Power management mode.** In the NVIDIA Control Panel, under Manage 3D settings → Global Settings, the *Power management mode* is *Normal* by default. Set to *Prefer maximum performance*, the card keeps its clock also when it has little to do. Nothing changes in V5 or in the model.
+
+<figure class="photo"><img src="docs/images/nvidia-power-management-mode.png" alt="NVIDIA Control Panel, Manage 3D settings, with the Power management mode at Normal" width="400"><figcaption>The setting in the NVIDIA Control Panel, here still at its default, Normal.</figcaption></figure>
+
+The same simulation with both settings:
+
+| Interval between caps | Normal | Prefer maximum performance |
+|---|---|---|
+| 30 ms | 10.4 ms · 125 W | 10.0 ms · 133 W |
+| 50 ms | 16.1 ms · 69 W | 10.1 ms · 103 W |
+| 100 ms | 28.7 ms · 55 W | 10.5 ms · 89 W |
+| 300 ms | 42.0 ms · 55 W | 10.4 ms · 77 W |
+| 500 ms | 60.1 ms · 42 W | 10.4 ms · 74 W |
+| 1000 ms | 67.9 ms · 49 W | 9.9 ms · 73 W |
+
+<figure class="lead"><img src="docs/images/gpu-idle-fix.png" alt="Inference time of every cap at intervals from 0 to 1000 ms, with the power management mode at Normal and at Prefer maximum performance"><figcaption>The simulation with both settings. Left: Normal, the times rise with the interval. Right: Prefer maximum performance, every interval stays at about 10 ms.</figcaption></figure>
+
+With *Prefer maximum performance* the card stays at full speed (memory clock 7,601 MHz) at every interval, and the model takes about 10 ms whether a cap comes every 30 ms or once a second. No cap took longer than 13.2 ms. At line speeds, from 750 to 2,000 caps per minute, it takes 9.9–10.1 ms.
+
+**Confirmed in V5.** The run of section 10.2 at a process interval of 300 ms, repeated with the setting on:
+
+| Power management mode | Caps measured | Average | Minimum | Maximum |
+|---|---|---|---|---|
+| Normal | 1,282 | 64.3 ms | 9.3 ms | 336.8 ms |
+| Prefer maximum performance | 1,607 | 10.98 ms | 8.68 ms | 32.83 ms |
+
+<div class="gallery">
+<figure><img src="docs/images/v5-neuron-duration-300ms.png" alt="V5 histogram of the Neuron duration at a process interval of 300 ms with the power management mode at Normal, average 64.3 ms"><figcaption><b>Normal</b> · average 64.3 ms<br>Process interval 300 ms, as in section 10.2.</figcaption></figure>
+<figure><img src="docs/images/v5-neuron-duration-300ms-max-performance.png" alt="V5 histogram of the Neuron duration at a process interval of 300 ms with the power management mode at Prefer maximum performance, average 10.98 ms"><figcaption><b>Prefer maximum performance</b> · average 10.98 ms<br>The same process interval. The few values between 12 and 33 ms: the simulation was using the same card during part of this run.</figcaption></figure>
+</div>
+
+- **The price is power.** With few caps the card draws about 75 W instead of 40–55 W. With no caps at all it stays at about 75 W, where it dropped to about 30 W before.
+- **It is a setting of the PC.** It has to be set once on every line PC, and it is not part of the model or of V5.
+
+**Without the driver setting.** The software can keep the card busy instead: run the model on an empty image while waiting for the next cap. Measured in the simulation at 300 ms between caps, with the driver at *Normal*:
+
+| Empty image while waiting | Average time per cap | GPU power |
+|---|---|---|
+| none | 35–44 ms | 53–61 W |
+| every 100 ms | 24.7 ms | 55 W |
+| every 50 ms | 22.0 ms | 63 W |
+| every 20 ms | 13.2 ms | 82 W |
+
+Only an empty image every 20 ms brings the time close to 10 ms. It costs about as much power as the driver setting, helps less, and needs a change in V5.
+
+## 11. Limitations
 
 **Threshold.** The line between OK and NOK cannot be tested offline: there is no objective reference, only one person's strict sorting ([section 8](#8-the-threshold)). The threshold can only be set, and checked, on the line, against what the customer counts as a defect.
 
@@ -253,7 +393,7 @@ If the task succeeds, the taught images replace `E:\neuron\patchcore\` and teach
 
 **Same position for every image.** The cap has to sit at the same position and size in every image, so that the mask covers the same area. The preprocessing in V5 has to be set up well.
 
-## 11. Conclusion
+## 12. Conclusion
 
 PatchCore separates good caps from defective ones on all four designs (AUROC 0.77–0.90) at full resolution in about 10 ms per cap, using only good caps. The model runs in V5 as one ONNX file, and the line can build a new one from taught good caps in about 5 seconds. This meets customer requirements: the operator only teaches the model good caps, with no hand-tuned program. What stays open is the OK/NOK line itself: it has no objective reference, so it is set on each line to what the customer counts as a defect.
 
