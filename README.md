@@ -200,7 +200,7 @@ There are two ways to get a model into V5. Both give the same kind of ONNX file,
 
 ### 9.1 Manual: export the ONNX file and place it in V5
 
-This is how the jagermeister model is deployed, as a trial. We connect to the customer's machine and place the model by hand. The result is the same model as with retraining on the line, but the steps are not made for the operator. `src/export/export_onnx.py` turns the bank into one ONNX file, `src/banks/jagermeister_v1.onnx`, which is copied by hand to `D:\projects\imdvista-v5\config\Karl-Config\neuron\jagermeister_v1.onnx` and selected in V5.
+This is how the jagermeister model is deployed, as a trial. We connect to the customer's machine and place the model by hand. The result is the same model as with retraining on the line, but the steps are not made for the operator. `src/export/export_onnx.py` turns the bank into one ONNX file, `src/banks/jagermeister_v1.onnx`, which is copied by hand to `C:\IMDv5\v5\cfg\neuron\jagermeister_v1.onnx` and selected in V5.
 
 - **Metadata:** what V5 reads when it loads the model: `version` 3.0, which marks it as a PatchCore model, and `image_size` 640, the size V5 scales every cap to.
 - **Input:** the cap image after preprocessing, as V5 sends it; the model refills V5's 5 px black edge and resizes to 641 px inside.
@@ -223,13 +223,13 @@ The line builds its own model from the good caps the operator teaches, with no m
 
 **Directories on the machine:**
 
-| What | Where |
-|---|---|
-| The memory bank builder (started by V5) | `D:\IMDprograms\Neuron\PatchCore\` |
-| Images of the model being built (deleted on failure) | `E:\neuron\patchcore-staging\` |
-| Images of the last model built (replaced on success) | `E:\neuron\patchcore\` |
-| The new ONNX models (selected in V5) | `D:\projects\imdvista-v5\config\Karl-Config\neuron\` |
-| RT log with the build output | `E:\debuglog\log\rtLog2.log` |
+| What | Where | On a new machine |
+|---|---|---|
+| The memory bank builder (started by V5) | `D:\IMDprograms\Neuron\PatchCore\` | **Copied** as it is |
+| Images of the model being built (deleted on failure) | `E:\neuron\patchcore-staging\` | Created by V5 while teaching |
+| Images of the last model built (replaced on success) | `E:\neuron\patchcore\` | Created by V5 with the first model |
+| The new ONNX models (selected in V5) | `C:\IMDv5\v5\cfg\neuron\` | Created by V5 with the first model |
+| RT log with the build output | `E:\debuglog\log\rtLog2.log` | Written by V5 |
 
 **Architecture in V5.** How the parts in V5 work together during retraining:
 
@@ -240,7 +240,7 @@ The line builds its own model from the good caps the operator teaches, with no m
 1. **Save images:** the RT backend saves the taught images to `E:\neuron\patchcore-staging\`.
 2. **Start builder:** the RT backend starts the memory bank builder (`build_model.py` with its own Python) and writes its output to the RT log.
 3. **Read images:** the builder reads the images and builds the memory bank.
-4. **Write model:** the builder writes the new model, named after the date and time, to `D:\projects\imdvista-v5\config\Karl-Config\neuron\`.
+4. **Write model:** the builder writes the new model, named after the date and time, to `C:\IMDv5\v5\cfg\neuron\`.
 
 If the task succeeds, the taught images replace `E:\neuron\patchcore\` and teaching is done. If any step fails, the new images and any partly written model are deleted and teaching fails; the previous images and models stay as they were.
 

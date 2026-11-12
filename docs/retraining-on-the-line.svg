@@ -12,6 +12,10 @@
       .path { font-family: Consolas, Menlo, monospace; font-size: 12.5px; fill: #333; }
       .label { font-size: 13px; fill: #222; font-weight: 600; }
       .flow { stroke: #444; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+      .tag-copy { fill: #c77b2a; rx: 11; }
+      .tag-auto { fill: #ffffff; stroke: #888; stroke-width: 1.2; rx: 11; }
+      .tag-copy-text { font-size: 12px; font-weight: 700; fill: #ffffff; text-anchor: middle; }
+      .tag-auto-text { font-size: 12px; fill: #555; text-anchor: middle; }
     </style>
   </defs>
 
@@ -37,6 +41,8 @@
   <!-- images -->
   <rect class="group" x="600" y="20" width="440" height="260" fill="#eef7ee" stroke="#4e8a4e"/>
   <text class="title" x="620" y="47">Images</text>
+  <rect class="tag-auto" x="900" y="31" width="120" height="22"/>
+  <text class="tag-auto-text" x="960" y="46">created by V5</text>
   <rect class="box" x="620" y="62" width="400" height="80" stroke="#4e8a4e"/>
   <text class="path" x="820" y="94" text-anchor="middle">E:\neuron\patchcore-staging\</text>
   <text class="sub" x="820" y="118">taught images while the model is built</text>
@@ -49,12 +55,16 @@
   <!-- models -->
   <rect class="group" x="20" y="360" width="440" height="160" fill="#fdf3e7" stroke="#c77b2a"/>
   <text class="title" x="40" y="387">Models</text>
+  <rect class="tag-auto" x="320" y="371" width="120" height="22"/>
+  <text class="tag-auto-text" x="380" y="386">created by V5</text>
   <rect class="box" x="40" y="410" width="400" height="80" stroke="#c77b2a"/>
-  <text class="path" x="240" y="443" text-anchor="middle">D:\projects\imdvista-v5\config\Karl-Config\neuron\</text>
+  <text class="path" x="240" y="443" text-anchor="middle">C:\IMDv5\v5\cfg\neuron\</text>
   <text class="sub" x="240" y="467">e.g. 21-10-2026-14-30-05-neuron-model-001.onnx</text>
   <!-- memory bank builder -->
   <rect class="group" x="600" y="360" width="440" height="160" fill="#fdf3e7" stroke="#c77b2a"/>
   <text class="title" x="620" y="387">Memory bank builder</text>
+  <rect class="tag-copy" x="870" y="371" width="150" height="22"/>
+  <text class="tag-copy-text" x="945" y="386">copy to the machine</text>
   <rect class="box" x="620" y="410" width="400" height="80" stroke="#c77b2a"/>
   <text class="path" x="820" y="443" text-anchor="middle">D:\IMDprograms\Neuron\PatchCore\</text>
   <text class="sub" x="820" y="467">300 MB, own Python</text>
