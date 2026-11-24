@@ -320,21 +320,21 @@ The Pattern Matcher finds the angle by brute force. It compares the cap with man
 
 ### 12.4 Results on Jägermeister
 
-| | Time per cap | Learns from | PatchCore AUROC |
-|---|---|---|---|
-| *No rotation (baseline)* | – | – | *0.563* |
-| Pattern Matcher (today) | 7–18 ms on average, up to 41 ms (CPU) | 1 cap | 0.690 |
-| **FFT registration** | **1.3 ms** (GPU) | **1 cap** | **0.694** |
-| Keypoint matching (SIFT) | 3.0 ms (CPU) | 1 cap | 0.651 |
-| Keypoint matching (ORB) | 1.4 ms (CPU) | 1 cap | 0.535 |
-| CNN | 2.2 ms (GPU) | 5 caps, plus 1 minute of training | **0.697** |
-| CNN rotation bank | 3.6 ms (GPU) | 1 cap | 0.635 |
+| | Time per cap | Learns from | Runs in V5's Neuron2 step | PatchCore AUROC |
+|---|---|---|---|---|
+| *No rotation (baseline)* | – | – | – | *0.563* |
+| Pattern Matcher (today) | 7–18 ms on average, up to 41 ms (CPU) | 1 cap | No, its own step | 0.690 |
+| **FFT registration** | **1.3 ms** (GPU) | **1 cap** | **Yes, as an ONNX model** | **0.694** |
+| Keypoint matching (SIFT) | 3.0 ms (CPU) | 1 cap | No, needs OpenCV | 0.651 |
+| Keypoint matching (ORB) | 1.4 ms (CPU) | 1 cap | No, needs OpenCV | 0.535 |
+| CNN | 2.2 ms (GPU) | 5 caps, plus 1 minute of training | **Yes, as an ONNX model** | **0.697** |
+| CNN rotation bank | 3.6 ms (GPU) | 1 cap | Yes, as an ONNX model | 0.635 |
 
 After each method turned the caps back, the methods that turn caps the right way (Pattern Matcher, FFT registration, CNN) reach the same AUROC. Keypoint matching and the rotation bank sometimes find no angle or turn a cap upside down, and fall towards the result without rotation. Turning caps the wrong way or not at all is what costs AUROC. The other three metal designs show the same, except that FFT does slightly worse on the smooth Man Silhouette print (0.897 against 0.910), where the CNN matches the Pattern Matcher (0.911).
 
 ### 12.5 Conclusion
 
-FFT registration and the CNN are both good candidates to replace the Pattern Matcher. Both take 1 to 2 ms and let PatchCore find defects as well as the Pattern Matcher does on all four metal designs; on Man Silhouette the CNN does slightly better than FFT. FFT needs no training and learns from a single cap. The CNN needs five caps and a minute of training, but it runs as an ONNX model like PatchCore, so it fits V5's existing neural-network step and is easier to integrate. Keypoint matching and the CNN rotation bank are not reliable enough. For PatchCore, what matters is that no cap is turned the wrong way or left unturned.
+FFT registration and the CNN can both replace the Pattern Matcher: 1 to 2 ms, and PatchCore finds defects as well as with the Pattern Matcher. Both run as an ONNX model in the Neuron2 step and are taught on the line ([section 9.2](#92-retraining-on-the-line)). FFT is easier to teach: one cap, done in seconds by the builder as it is. The CNN needs five caps and a minute of training, which needs PyTorch in the builder. Keypoint matching and the CNN rotation bank turn some caps the wrong way, and that is what costs PatchCore its accuracy.
 
 The code and results are in `src/rotation/`: `pc_eval.py` runs the PatchCore check for every method, `bank_eval.py` the same for the CNN rotation bank, and `metal.py` the timings. The keypoint methods need OpenCV, installed next to the scripts with `pip install --target src/rotation/pylibs opencv-python-headless==4.10.0.84`.
 
