@@ -305,7 +305,7 @@ The Pattern Matcher finds the angle by brute force. It compares the cap with man
 
 1. We took the 271 Jägermeister caps (47 good, 224 defective), already turned upright by V5.
 2. Each method learned from the first good cap (the CNN from the first five), which was left out of the test. Nothing was tuned.
-3. Each cap was turned by a random angle, and each method turned it back.
+3. To imitate caps coming from the camera at any angle, each upright cap was turned by a random angle. Each method then had to turn it back upright.
 4. PatchCore learned from 10 good caps turned upright by the method and checked all the others. The score is AUROC, from 0.5 (guessing) to 1.0 (every defective cap told apart from every good one), averaged over three different sets of learning caps.
 5. For comparison, PatchCore was run the same way on the caps as the Pattern Matcher turned them, and on caps not turned at all.
 
