@@ -287,9 +287,58 @@ By default the graphics card lowers its clock when it has little to do, and the 
 
 **Alignment.** Every cap has to be turned upright by V5, and the pattern matcher is not perfect. A taught cap turned to the wrong angle still goes into the bank as good: the bank then holds tile fingerprints that are not normal, and a cap that resembles them is no longer far enough from the bank to be rejected.
 
-**Same position for every image.** The cap has to sit at the same position and size in every image, so that the mask covers the same area. The preprocessing in V5 has to be set up well.
+**Same position for every image.** The cap has to sit at the same position and size in every image, so that the mask covers the same area. The preprocessing in V5 has to be set up well. On more complex, colourful designs, the Pattern Matcher that turns the caps upright is also too slow: 17.7 ms on average and up to 40.6 ms, as long as PatchCore itself. Faster ways to turn the caps are compared in [section 12](#12-rotating-images-for-patchcore).
 
-## 12. Conclusion
+## 12. Rotating images for PatchCore
+
+V5's Pattern Matcher turns caps upright before PatchCore checks them, but on colourful designs it takes up to 40 ms. We compared four faster methods on Jägermeister caps by letting PatchCore check the caps each method turned. FFT registration (1.3 ms, one taught cap) and a small CNN (2.2 ms, five caps and one minute of training) both give the same defect detection as the Pattern Matcher (AUROC 0.694 and 0.697 against 0.690; 0.563 without rotation). Methods that sometimes turn caps the wrong way or find no angle do worse.
+
+### 12.1 The problem
+
+PatchCore compares small pieces of a cap with pieces of good caps it has stored. It does not look at where on the cap a piece sits, so every cap must be turned upright first ([section 4](#4-data-and-preprocessing)). Otherwise a perfectly good cap at an unusual angle looks like a defect.
+
+The Pattern Matcher finds the angle by brute force. It compares the cap with many rotated copies of a taught pattern, and the Accuracy setting decides how many copies it tries: about 9 at Low, 30 at Medium, 90 at High, and more beyond that. Simple designs work at Low or Medium. Colourful designs such as the CAPrint plastic cap only work at High, and then the Pattern Matcher becomes very slow: over 94,582 caps it took 17.7 ms on average and up to 40.6 ms. That is as long as the whole defect check by PatchCore.
+
+<figure class="lead"><img src="docs/images/v5-pattern-matcher-problem.png" alt="Left: the Pattern Matcher's Accuracy setting, Low to Extreme. Right: Pattern Matcher step duration on the CAPrint design at Accuracy High, 94,582 caps, average 17.7 ms, maximum 40.6 ms" width="900"><figcaption>Left: the Pattern Matcher's Accuracy setting, from Low to Extreme. Right: how long it takes on the CAPrint design at Accuracy High: 17.7 ms on average, up to 40.6 ms.</figcaption></figure>
+
+### 12.2 How it was measured
+
+1. We took the 271 Jägermeister caps (47 good, 224 defective), already turned upright by V5.
+2. Each method learned from the first good cap (the CNN from the first five), which was left out of the test. Nothing was tuned.
+3. Each cap was turned by a random angle, and each method turned it back.
+4. PatchCore learned from 10 good caps turned upright by the method and checked all the others. The score is AUROC, from 0.5 (guessing) to 1.0 (every defective cap told apart from every good one), averaged over three different sets of learning caps.
+5. For comparison, PatchCore was run the same way on the caps as the Pattern Matcher turned them, and on caps not turned at all.
+
+### 12.3 The four methods
+
+| Method | How it works |
+|---|---|
+| FFT registration | Turns the cap's image into a frequency pattern. The pattern rotates with the cap but does not change when the cap moves sideways, so comparing it with the taught cap's pattern gives the angle in one step. |
+| Keypoint matching (SIFT and ORB; AKAZE and BRISK tested too) | Finds distinctive corners and spots on the cap, finds the same points on the taught cap, and works out the rotation between them. |
+| CNN | A small neural network (ResNet-18) is shown the taught caps at many random angles for about a minute and learns to say how far a cap is turned. |
+| CNN rotation bank | Needs no training. It stores how a pretrained network (the one PatchCore uses) sees the taught cap at every degree, and gives a new cap the angle of the stored view it resembles most. |
+
+### 12.4 Results on Jägermeister
+
+| | Time per cap | Learns from | PatchCore AUROC |
+|---|---|---|---|
+| *No rotation (baseline)* | – | – | *0.563* |
+| Pattern Matcher (today) | 7–18 ms on average, up to 41 ms (CPU) | 1 cap | 0.690 |
+| **FFT registration** | **1.3 ms** (GPU) | **1 cap** | **0.694** |
+| Keypoint matching (SIFT) | 3.0 ms (CPU) | 1 cap | 0.651 |
+| Keypoint matching (ORB) | 1.4 ms (CPU) | 1 cap | 0.535 |
+| CNN | 2.2 ms (GPU) | 5 caps, plus 1 minute of training | **0.697** |
+| CNN rotation bank | 3.6 ms (GPU) | 1 cap | 0.635 |
+
+After each method turned the caps back, the methods that turn caps the right way (Pattern Matcher, FFT registration, CNN) reach the same AUROC. Keypoint matching and the rotation bank sometimes find no angle or turn a cap upside down, and fall towards the result without rotation. Turning caps the wrong way or not at all is what costs AUROC. The other three metal designs show the same, except that FFT does slightly worse on the smooth Man Silhouette print (0.897 against 0.910), where the CNN matches the Pattern Matcher (0.911).
+
+### 12.5 Conclusion
+
+FFT registration and the CNN are both good candidates to replace the Pattern Matcher. Both take 1 to 2 ms and let PatchCore find defects as well as the Pattern Matcher does on all four metal designs; on Man Silhouette the CNN does slightly better than FFT. FFT needs no training and learns from a single cap. The CNN needs five caps and a minute of training, but it runs as an ONNX model like PatchCore, so it fits V5's existing neural-network step and is easier to integrate. Keypoint matching and the CNN rotation bank are not reliable enough. For PatchCore, what matters is that no cap is turned the wrong way or left unturned.
+
+The code and results are in `src/rotation/`: `pc_eval.py` runs the PatchCore check for every method, `bank_eval.py` the same for the CNN rotation bank, and `metal.py` the timings. The keypoint methods need OpenCV, installed next to the scripts with `pip install --target src/rotation/pylibs opencv-python-headless==4.10.0.84`.
+
+## 13. Conclusion
 
 PatchCore separates good caps from defective ones on all four designs (AUROC 0.77–0.90) at full resolution in about 10 ms per cap, using only good caps. The model runs in V5 as one ONNX file, and the line can build a new one from taught good caps in about 5 seconds; a model built this way inspected 8,005 caps in V5 at 11 ms per cap on average, within the 10–15 ms the line allows. This meets customer requirements: the operator only teaches the model good caps, with no hand-tuned program. The OK/NOK line itself is a setting, not a result: it has no objective reference, so it is set on each line to what the customer counts as a defect.
 

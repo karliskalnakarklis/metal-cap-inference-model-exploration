@@ -1,0 +1,402 @@
+{
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Unrotated_261124-104819\\0001_unrotated02_261124_Part.unDhq_1.png": {
+  "angle": 207.1999999999999,
+  "ncc": 0.8279015421867371,
+  "coarse": 207.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Unrotated_261124-104819\\0002_unrotated02_261124_Part.KnGfb_1.png": {
+  "angle": 138.0999999999999,
+  "ncc": 0.8171520233154297,
+  "coarse": 138.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Unrotated_261124-104819\\0003_unrotated02_261124_Part.nE4CG_1.png": {
+  "angle": 19.300000000000026,
+  "ncc": 0.9719122052192688,
+  "coarse": 19.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Unrotated_261124-104819\\0004_unrotated02_261124_Part.G1qdz_1.png": {
+  "angle": 334.00000000000034,
+  "ncc": 0.9444540143013,
+  "coarse": 334.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Unrotated_261124-104819\\0005_unrotated02_261124_Part.QVws0_1.png": {
+  "angle": 57.200000000000024,
+  "ncc": 0.8793630003929138,
+  "coarse": 57.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Unrotated_261124-104819\\0006_unrotated02_261124_Part.EBZkD_1.png": {
+  "angle": 4.300000000000002,
+  "ncc": 0.9725492596626282,
+  "coarse": 4.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Unrotated_261124-104819\\0007_unrotated02_261124_Part.TCkNa_1.png": {
+  "angle": 191.3999999999999,
+  "ncc": 0.817588746547699,
+  "coarse": 191.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Unrotated_261124-104819\\0008_unrotated02_261124_Part.rKnRu_1.png": {
+  "angle": 291.60000000000025,
+  "ncc": 0.8802709579467773,
+  "coarse": 292.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Unrotated_261124-104819\\0009_unrotated02_261124_Part.Cw6UY_1.png": {
+  "angle": 349.5000000000002,
+  "ncc": 0.9417285919189453,
+  "coarse": 350.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Unrotated_261124-104819\\0010_unrotated02_261124_Part.Wf8Kg_1.png": {
+  "angle": 353.10000000000036,
+  "ncc": 0.9632036089897156,
+  "coarse": 353.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Unrotated_261124-104819\\0011_unrotated02_261124_Part.ids3U_1.png": {
+  "angle": 9.499999999999996,
+  "ncc": 0.9660795331001282,
+  "coarse": 10.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Unrotated_261124-104819\\0012_unrotated02_261124_Part.OiQEE_1.png": {
+  "angle": 351.10000000000036,
+  "ncc": 0.9690093994140625,
+  "coarse": 351.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Unrotated_261124-104819\\0013_unrotated02_261124_Part.RzkKn_1.png": {
+  "angle": 50.40000000000003,
+  "ncc": 0.9202702641487122,
+  "coarse": 50.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Unrotated_261124-104819\\0014_unrotated02_261124_Part.6Fu0Z_1.png": {
+  "angle": 345.7000000000003,
+  "ncc": 0.9313223958015442,
+  "coarse": 346.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Unrotated_261124-104819\\0015_unrotated02_261124_Part.gUCKx_1.png": {
+  "angle": 132.3999999999999,
+  "ncc": 0.829201877117157,
+  "coarse": 132.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Unrotated_261124-104819\\0016_unrotated02_261124_Part.IivWb_1.png": {
+  "angle": 28.200000000000024,
+  "ncc": 0.45558345317840576,
+  "coarse": 28.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Unrotated_261124-104819\\0017_unrotated02_261124_Part.yESkK_1.png": {
+  "angle": 195.0999999999999,
+  "ncc": 0.8021200299263,
+  "coarse": 195.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Unrotated_261124-104819\\0018_unrotated02_261124_Part.RiGjm_1.png": {
+  "angle": 92.89999999999992,
+  "ncc": 0.8545699715614319,
+  "coarse": 93.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Unrotated_261124-104819\\0019_unrotated02_261124_Part.kxFjm_1.png": {
+  "angle": 161.59999999999994,
+  "ncc": 0.8253927826881409,
+  "coarse": 162.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Unrotated_261124-104819\\0020_unrotated02_261124_Part.QyBGs_1.png": {
+  "angle": 310.00000000000034,
+  "ncc": 0.8992877006530762,
+  "coarse": 310.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Unrotated_261124-104819\\0021_unrotated02_261124_Part.QRgwq_1.png": {
+  "angle": 89.49999999999989,
+  "ncc": 0.8549214005470276,
+  "coarse": 89.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Unrotated_261124-104819\\0022_unrotated02_261124_Part.Rnzxt_1.png": {
+  "angle": 251.89999999999992,
+  "ncc": 0.8579017519950867,
+  "coarse": 252.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Unrotated_261124-104819\\0023_unrotated02_261124_Part.UpIZ8_1.png": {
+  "angle": 243.3999999999999,
+  "ncc": 0.83151775598526,
+  "coarse": 243.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Unrotated_261124-104819\\0024_unrotated02_261124_Part.jUa7h_1.png": {
+  "angle": 316.2000000000004,
+  "ncc": 0.8906057476997375,
+  "coarse": 316.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Unrotated_261124-104819\\0025_unrotated02_261124_Part.JQ91J_1.png": {
+  "angle": 63.600000000000016,
+  "ncc": 0.8996550440788269,
+  "coarse": 64.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Unrotated_261124-104819\\0026_unrotated02_261124_Part.i7ssL_1.png": {
+  "angle": 357.2000000000004,
+  "ncc": 0.9353616833686829,
+  "coarse": 357.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Unrotated_261124-104819\\0027_unrotated02_261124_Part.R83ah_1.png": {
+  "angle": 42.90000000000002,
+  "ncc": 0.9099697470664978,
+  "coarse": 43.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Unrotated_261124-104819\\0028_unrotated02_261124_Part.NSMrU_1.png": {
+  "angle": 116.1999999999999,
+  "ncc": 0.8380990624427795,
+  "coarse": 116.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Unrotated_261124-104819\\0029_unrotated02_261124_Part.CYhly_1.png": {
+  "angle": 354.7000000000003,
+  "ncc": 0.9423983097076416,
+  "coarse": 355.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Unrotated_261124-104819\\0030_unrotated02_261124_Part.mtS4g_1.png": {
+  "angle": 146.59999999999988,
+  "ncc": 0.8319318294525146,
+  "coarse": 146.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Unrotated_261124-104819\\0031_unrotated02_261124_Part.CHdoG_1.png": {
+  "angle": 292.8000000000003,
+  "ncc": 0.8643624782562256,
+  "coarse": 293.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Unrotated_261124-104819\\0032_unrotated02_261124_Part.nBbYJ_1.png": {
+  "angle": 323.7000000000003,
+  "ncc": 0.9283611178398132,
+  "coarse": 324.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Unrotated_261124-104819\\0033_unrotated02_261124_Part.zdGvZ_1.png": {
+  "angle": 65.70000000000003,
+  "ncc": 0.9022900462150574,
+  "coarse": 65.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Unrotated_261124-104819\\0034_unrotated02_261124_Part.UjYBR_1.png": {
+  "angle": 344.8000000000003,
+  "ncc": 0.9473150372505188,
+  "coarse": 345.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Unrotated_261124-104819\\0035_unrotated02_261124_Part.FFEXd_1.png": {
+  "angle": 321.40000000000043,
+  "ncc": 0.9092311859130859,
+  "coarse": 321.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Unrotated_261124-104819\\0036_unrotated02_261124_Part.A8Miz_1.png": {
+  "angle": 84.99999999999991,
+  "ncc": 0.8368718028068542,
+  "coarse": 85.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Unrotated_261124-104819\\0037_unrotated02_261124_Part.WNfaj_1.png": {
+  "angle": 128.89999999999992,
+  "ncc": 0.794810950756073,
+  "coarse": 129.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Unrotated_261124-104819\\0038_unrotated02_261124_Part.V70sN_1.png": {
+  "angle": 33.10000000000002,
+  "ncc": 0.9761258959770203,
+  "coarse": 33.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Unrotated_261124-104819\\0039_unrotated02_261124_Part.2gDPO_1.png": {
+  "angle": 277.7000000000003,
+  "ncc": 0.8646271824836731,
+  "coarse": 278.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Unrotated_261124-104819\\0040_unrotated02_261124_Part.B83zX_1.png": {
+  "angle": 184.4999999999999,
+  "ncc": 0.805616557598114,
+  "coarse": 184.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Rotate_261124-104911\\0001_rotate_261124_Part.hv30v_1.png": {
+  "angle": 1.3322676295501878e-15,
+  "ncc": 1.0,
+  "coarse": 0.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Rotate_261124-104911\\0002_rotate_261124_Part.CqxTt_1.png": {
+  "angle": 0.10000000000000142,
+  "ncc": 0.9409914016723633,
+  "coarse": 0.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Rotate_261124-104911\\0003_rotate_261124_Part.pkVGu_1.png": {
+  "angle": 0.2000000000000015,
+  "ncc": 0.8883082270622253,
+  "coarse": 0.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Rotate_261124-104911\\0004_rotate_261124_Part.YHX58_1.png": {
+  "angle": 359.6,
+  "ncc": 0.978452742099762,
+  "coarse": 0.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Rotate_261124-104911\\0005_rotate_261124_Part.kqO0C_1.png": {
+  "angle": 0.2000000000000015,
+  "ncc": 0.8171066641807556,
+  "coarse": 0.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Rotate_261124-104911\\0006_rotate_261124_Part.Tgg0B_1.png": {
+  "angle": 359.9,
+  "ncc": 0.8907358646392822,
+  "coarse": 0.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Rotate_261124-104911\\0007_rotate_261124_Part.jqcRY_1.png": {
+  "angle": 0.10000000000000142,
+  "ncc": 0.9303452968597412,
+  "coarse": 0.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Rotate_261124-104911\\0008_rotate_261124_Part.UVg2L_1.png": {
+  "angle": 359.8,
+  "ncc": 0.976405143737793,
+  "coarse": 0.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Rotate_261124-104911\\0009_rotate_261124_Part.1z7BP_1.png": {
+  "angle": 359.9,
+  "ncc": 0.9786373972892761,
+  "coarse": 0.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Rotate_261124-104911\\0010_rotate_261124_Part.gBok5_1.png": {
+  "angle": 359.7,
+  "ncc": 0.9601969718933105,
+  "coarse": 0.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Rotate_261124-104911\\0011_rotate_261124_Part.d5JDJ_1.png": {
+  "angle": 0.10000000000000142,
+  "ncc": 0.9281250834465027,
+  "coarse": 0.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Rotate_261124-104911\\0012_rotate_261124_Part.JqB5X_1.png": {
+  "angle": 0.10000000000000142,
+  "ncc": 0.9484055638313293,
+  "coarse": 0.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Rotate_261124-104911\\0013_rotate_261124_Part.PmBqy_1.png": {
+  "angle": 359.6,
+  "ncc": 0.8316987156867981,
+  "coarse": 0.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Rotate_261124-104911\\0014_rotate_261124_Part.VRBU6_1.png": {
+  "angle": 0.3999999999999998,
+  "ncc": 0.4507174789905548,
+  "coarse": 1.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Rotate_261124-104911\\0015_rotate_261124_Part.GjA4f_1.png": {
+  "angle": 0.10000000000000142,
+  "ncc": 0.8070338368415833,
+  "coarse": 0.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Rotate_261124-104911\\0016_rotate_261124_Part.oBenK_1.png": {
+  "angle": 359.7,
+  "ncc": 0.862553060054779,
+  "coarse": 0.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Rotate_261124-104911\\0017_rotate_261124_Part.4H3m1_1.png": {
+  "angle": 0.2000000000000015,
+  "ncc": 0.8214201927185059,
+  "coarse": 0.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Rotate_261124-104911\\0018_rotate_261124_Part.I8M6X_1.png": {
+  "angle": 359.8,
+  "ncc": 0.8952081799507141,
+  "coarse": 0.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Rotate_261124-104911\\0019_rotate_261124_Part.a2XaX_1.png": {
+  "angle": 359.8,
+  "ncc": 0.8561109900474548,
+  "coarse": 0.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Rotate_261124-104911\\0020_rotate_261124_Part.yotNQ_1.png": {
+  "angle": 359.7,
+  "ncc": 0.850313127040863,
+  "coarse": 0.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Rotate_261124-104911\\0021_rotate_261124_Part.cLLKa_1.png": {
+  "angle": 359.9,
+  "ncc": 0.8248956203460693,
+  "coarse": 0.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Rotate_261124-104911\\0022_rotate_261124_Part.kbBlj_1.png": {
+  "angle": 359.9,
+  "ncc": 0.8811505436897278,
+  "coarse": 0.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Rotate_261124-104911\\0023_rotate_261124_Part.8mdAF_1.png": {
+  "angle": 359.7,
+  "ncc": 0.9060726165771484,
+  "coarse": 0.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Rotate_261124-104911\\0024_rotate_261124_Part.EwBkd_1.png": {
+  "angle": 0.2000000000000015,
+  "ncc": 0.9376248717308044,
+  "coarse": 0.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Rotate_261124-104911\\0025_rotate_261124_Part.jKLBT_1.png": {
+  "angle": 0.2000000000000015,
+  "ncc": 0.9101462364196777,
+  "coarse": 0.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Rotate_261124-104911\\0026_rotate_261124_Part.1kNEK_1.png": {
+  "angle": 0.2000000000000015,
+  "ncc": 0.8392472863197327,
+  "coarse": 0.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Rotate_261124-104911\\0027_rotate_261124_Part.n9aD9_1.png": {
+  "angle": 359.8,
+  "ncc": 0.9440382122993469,
+  "coarse": 0.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Rotate_261124-104911\\0028_rotate_261124_Part.oUtCd_1.png": {
+  "angle": 1.3322676295501878e-15,
+  "ncc": 0.8266830444335938,
+  "coarse": 0.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Rotate_261124-104911\\0029_rotate_261124_Part.ZtfRk_1.png": {
+  "angle": 0.2000000000000015,
+  "ncc": 0.8671249747276306,
+  "coarse": 0.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Rotate_261124-104911\\0030_rotate_261124_Part.yWbem_1.png": {
+  "angle": 359.9,
+  "ncc": 0.935459554195404,
+  "coarse": 0.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Rotate_261124-104911\\0031_rotate_261124_Part.yp9Rc_1.png": {
+  "angle": 0.10000000000000142,
+  "ncc": 0.9042603373527527,
+  "coarse": 0.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Rotate_261124-104911\\0032_rotate_261124_Part.mhDoe_1.png": {
+  "angle": 0.2000000000000015,
+  "ncc": 0.9236598014831543,
+  "coarse": 0.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Rotate_261124-104911\\0033_rotate_261124_Part.Bp18v_1.png": {
+  "angle": 359.8,
+  "ncc": 0.905906617641449,
+  "coarse": 0.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Rotate_261124-104911\\0034_rotate_261124_Part.mxvNg_1.png": {
+  "angle": 0.10000000000000142,
+  "ncc": 0.8417280316352844,
+  "coarse": 0.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Rotate_261124-104911\\0035_rotate_261124_Part.MHv87_1.png": {
+  "angle": 0.2000000000000015,
+  "ncc": 0.8015719056129456,
+  "coarse": 0.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Rotate_261124-104911\\0036_rotate_261124_Part.5tqjn_1.png": {
+  "angle": 359.8,
+  "ncc": 0.971581757068634,
+  "coarse": 0.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Rotate_261124-104911\\0037_rotate_261124_Part.KdSHn_1.png": {
+  "angle": 0.2000000000000015,
+  "ncc": 0.8658239245414734,
+  "coarse": 0.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Rotate_261124-104911\\0038_rotate_261124_Part.tAfeQ_1.png": {
+  "angle": 0.2000000000000015,
+  "ncc": 0.8066690564155579,
+  "coarse": 0.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Rotate_261124-104911\\0039_rotate_261124_Part.uuiby_1.png": {
+  "angle": 359.8,
+  "ncc": 0.8331425189971924,
+  "coarse": 0.0
+ },
+ "C:/metal-cap-inference-model-exploration/data/printed-plastic-caps\\Rotate_261124-104911\\0040_rotate_261124_Part.xANnT_1.png": {
+  "angle": 359.7,
+  "ncc": 0.8167036175727844,
+  "coarse": 0.0
+ }
+}
