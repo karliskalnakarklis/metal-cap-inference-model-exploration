@@ -12,7 +12,7 @@ Metal screw caps for wine and spirit bottles carry a printed logo or text on top
 
 <figure class="photo"><img src="docs/images/caps-photo.jpg" alt="Printed metal screw caps" width="400"><figcaption>Printed metal screw caps. The model inspects the print on top; the jagermeister design is in the middle and the custom printed font cap on the right.</figcaption></figure>
 
-IMD Vista currently supplies classic machine vision for inspecting the print on metal caps, a problem it is not well suited for: it catches only severe defects, such as a print that is missing entirely or shifted mostly off the cap. The classic program has 15 steps: 4 steps that find the cap and turn it upright (`GRAYSCALE`, `CIRCLE_FINDER`, `CIRCULAR_PATTERN_MATCHER` and `ROTATE`), then 11 steps that check the print, and every new cap design needs these 11 steps set up and tuned by hand. PatchCore keeps the first 4 steps as they are and replaces the 11 with one ([section 4](#4-data-and-preprocessing)).
+IMD Vista currently supplies classic machine vision for inspecting the print on metal caps, a problem it is not well suited for: it catches only severe defects, such as a print that is missing entirely or shifted mostly off the cap. The classic program has 15 steps: 4 steps that find the cap and turn it upright (`GRAYSCALE`, `CIRCLE_FINDER`, `PATTERN_MATCHER` and `ROTATE`), then 11 steps that check the print, and every new cap design needs these 11 steps set up and tuned by hand. PatchCore keeps the first 4 steps as they are and replaces the 11 with one ([section 4](#4-data-and-preprocessing)).
 
 Customers therefore ask for an inspection that is easy to configure for each new design and works from the first day, with only good caps, before any defective caps have been collected (the cold-start problem). This work shows that PatchCore [[1]](#ref-1) can be that solution, under the conditions of the line:
 
@@ -76,7 +76,7 @@ PatchCore needs every cap in the same position, so V5 prepares the image in four
 |---|---|---|
 | 1 | `GRAYSCALE` | Gray image, to find the cap and the print |
 | 2 | `CIRCLE_FINDER` | Finds the cap |
-| 3 | `CIRCULAR_PATTERN_MATCHER` | Finds the print's angle |
+| 3 | `PATTERN_MATCHER` | Finds the print's angle |
 | 4 | `ROTATE` | Turns the cap upright |
 | 5 | Neuron step with the PatchCore model | Defect or not, a score and a heat map |
 
@@ -287,21 +287,33 @@ By default the graphics card lowers its clock when it has little to do, and the 
 
 **Alignment.** Every cap has to be turned upright by V5, and the pattern matcher is not perfect. A taught cap turned to the wrong angle still goes into the bank as good: the bank then holds tile fingerprints that are not normal, and a cap that resembles them is no longer far enough from the bank to be rejected.
 
-**Same position for every image.** The cap has to sit at the same position and size in every image, so that the mask covers the same area. The preprocessing in V5 has to be set up well. On more complex, colourful designs, the Pattern Matcher that turns the caps upright is also too slow: 17.7 ms on average and up to 40.6 ms, as long as PatchCore itself. Faster ways to turn the caps are compared in [section 12](#12-rotating-images-for-patchcore).
+**Same position for every image.** The cap has to sit at the same position and size in every image, so that the mask covers the same area. The preprocessing in V5 has to be set up well. On more complex, colourful designs, the Pattern Matcher that turns the caps upright is also too slow: 17.7 ms on average and up to 40.6 ms, as long as PatchCore itself. A faster way to turn the caps, not yet in V5, is in [Appendix A](#appendix-a-when-the-pattern-matcher-is-too-slow).
 
-## 12. Rotating images for PatchCore
+## 12. Conclusion
 
-V5's Pattern Matcher turns caps upright before PatchCore checks them, but on colourful designs it takes up to 40 ms. We compared four faster methods on Jägermeister caps by letting PatchCore check the caps each method turned. FFT registration (1.3 ms, one taught cap) and a small CNN (2.2 ms, five caps and one minute of training) both give the same defect detection as the Pattern Matcher (AUROC 0.694 and 0.697 against 0.690; 0.563 without rotation). Methods that sometimes turn caps the wrong way or find no angle do worse.
+PatchCore separates good caps from defective ones on all four designs (AUROC 0.77–0.90) at full resolution in about 10 ms per cap, using only good caps. The model runs in V5 as one ONNX file, and the line can build a new one from taught good caps in about 5 seconds; a model built this way inspected 8,005 caps in V5 at 11 ms per cap on average, within the 10–15 ms the line allows. This meets customer requirements: the operator only teaches the model good caps, with no hand-tuned program. The OK/NOK line itself is a setting, not a result: it has no objective reference, so it is set on each line to what the customer counts as a defect.
 
-### 12.1 The problem
+## References
+
+1. <a id="ref-1"></a>K. Roth, L. Pemula, J. Zepeda, B. Schölkopf, T. Brox, P. Gehler. *Towards Total Recall in Industrial Anomaly Detection.* CVPR 2022. [arXiv:2106.08265](https://arxiv.org/abs/2106.08265)
+2. <a id="ref-2"></a>S. Zagoruyko, N. Komodakis. *Wide Residual Networks.* BMVC 2016. [arXiv:1605.07146](https://arxiv.org/abs/1605.07146)
+3. <a id="ref-3"></a>P. Bergmann, M. Fauser, D. Sattlegger, C. Steger. *MVTec AD: A Comprehensive Real-World Dataset for Unsupervised Anomaly Detection.* CVPR 2019. [doi:10.1109/CVPR.2019.00982](https://doi.org/10.1109/CVPR.2019.00982)
+4. <a id="ref-4"></a>O. Sener, S. Savarese. *Active Learning for Convolutional Neural Networks: A Core-Set Approach.* ICLR 2018. [arXiv:1708.00489](https://arxiv.org/abs/1708.00489)
+5. <a id="ref-5"></a>J. Deng, W. Dong, R. Socher, L.-J. Li, K. Li, L. Fei-Fei. *ImageNet: A Large-Scale Hierarchical Image Database.* CVPR 2009. [doi:10.1109/CVPR.2009.5206848](https://doi.org/10.1109/CVPR.2009.5206848)
+
+## Appendix A. When the Pattern Matcher is too slow
+
+The Pattern Matcher finds the cap's angle by brute force. It compares the cap with many rotated copies of a taught pattern, and the Accuracy setting decides how many copies it tries: about 9 at Low, 30 at Medium, 90 at High, and more beyond that. Simple designs work at Low or Medium. Designs that need High or above make it as slow as PatchCore itself. For those, FFT registration (1.3 ms) and a small CNN (2.2 ms) find defects as well as the Pattern Matcher (AUROC 0.694 and 0.697 against 0.690 on Jägermeister). Neither is in V5 yet.
+
+### A.1 The problem
 
 PatchCore compares small pieces of a cap with pieces of good caps it has stored. It does not look at where on the cap a piece sits, so every cap must be turned upright first ([section 4](#4-data-and-preprocessing)). Otherwise a perfectly good cap at an unusual angle looks like a defect.
 
-The Pattern Matcher finds the angle by brute force. It compares the cap with many rotated copies of a taught pattern, and the Accuracy setting decides how many copies it tries: about 9 at Low, 30 at Medium, 90 at High, and more beyond that. Simple designs work at Low or Medium. Colourful designs such as the CAPrint plastic cap only work at High, and then the Pattern Matcher becomes very slow: over 94,582 caps it took 17.7 ms on average and up to 40.6 ms. That is as long as the whole defect check by PatchCore.
+Colourful designs such as the CAPrint plastic cap only work at High, and then the Pattern Matcher becomes very slow: over 94,582 caps it took 17.7 ms on average and up to 40.6 ms. That is as long as the whole defect check by PatchCore.
 
 <figure class="lead"><img src="docs/images/v5-pattern-matcher-problem.png" alt="Left: the Pattern Matcher's Accuracy setting, Low to Extreme. Right: Pattern Matcher step duration on the CAPrint design at Accuracy High, 94,582 caps, average 17.7 ms, maximum 40.6 ms" width="900"><figcaption>Left: the Pattern Matcher's Accuracy setting, from Low to Extreme. Right: how long it takes on the CAPrint design at Accuracy High: 17.7 ms on average, up to 40.6 ms.</figcaption></figure>
 
-### 12.2 How it was measured
+### A.2 How it was measured
 
 1. We took the 271 Jägermeister caps (47 good, 224 defective), already turned upright by V5.
 2. Each method learned from the first good cap (the CNN from the first five), which was left out of the test. Nothing was tuned.
@@ -309,7 +321,7 @@ The Pattern Matcher finds the angle by brute force. It compares the cap with man
 4. PatchCore learned from 10 good caps turned upright by the method and checked all the others. The score is AUROC, from 0.5 (guessing) to 1.0 (every defective cap told apart from every good one), averaged over three different sets of learning caps.
 5. For comparison, PatchCore was run the same way on the caps as the Pattern Matcher turned them, and on caps not turned at all.
 
-### 12.3 The four methods
+### A.3 The four methods
 
 | Method | How it works |
 |---|---|
@@ -318,7 +330,7 @@ The Pattern Matcher finds the angle by brute force. It compares the cap with man
 | CNN | A small neural network (ResNet-18) is shown the taught caps at many random angles for about a minute and learns to say how far a cap is turned. |
 | CNN rotation bank | Needs no training. It stores how a pretrained network (the one PatchCore uses) sees the taught cap at every degree, and gives a new cap the angle of the stored view it resembles most. |
 
-### 12.4 Results on Jägermeister
+### A.4 Results on Jägermeister
 
 | | Time per cap | Learns from | PatchCore AUROC |
 |---|---|---|---|
@@ -332,20 +344,8 @@ The Pattern Matcher finds the angle by brute force. It compares the cap with man
 
 After each method turned the caps back, the methods that turn caps the right way (Pattern Matcher, FFT registration, CNN) reach the same AUROC. Keypoint matching and the rotation bank sometimes find no angle or turn a cap upside down, and fall towards the result without rotation. Turning caps the wrong way or not at all is what costs AUROC. The other three metal designs show the same, except that FFT does slightly worse on the smooth Man Silhouette print (0.897 against 0.910), where the CNN matches the Pattern Matcher (0.911).
 
-### 12.5 Conclusion
+### A.5 Conclusion
 
 FFT registration and the CNN can both replace the Pattern Matcher: 1 to 2 ms, and PatchCore finds defects as well as with the Pattern Matcher. Both can run in V5 as an ONNX model, like PatchCore, and be taught on the line ([section 9.2](#92-retraining-on-the-line)). FFT is easier to teach: one cap, done in seconds by the builder as it is. The CNN needs five caps and a minute of training, which needs PyTorch in the builder. Keypoint matching and the CNN rotation bank turn some caps the wrong way, and that is what costs PatchCore its accuracy.
 
 The code and results are in `src/rotation/`: `pc_eval.py` runs the PatchCore check for every method, `bank_eval.py` the same for the CNN rotation bank, and `metal.py` the timings. The keypoint methods need OpenCV, installed next to the scripts with `pip install --target src/rotation/pylibs opencv-python-headless==4.10.0.84`.
-
-## 13. Conclusion
-
-PatchCore separates good caps from defective ones on all four designs (AUROC 0.77–0.90) at full resolution in about 10 ms per cap, using only good caps. The model runs in V5 as one ONNX file, and the line can build a new one from taught good caps in about 5 seconds; a model built this way inspected 8,005 caps in V5 at 11 ms per cap on average, within the 10–15 ms the line allows. This meets customer requirements: the operator only teaches the model good caps, with no hand-tuned program. The OK/NOK line itself is a setting, not a result: it has no objective reference, so it is set on each line to what the customer counts as a defect.
-
-## References
-
-1. <a id="ref-1"></a>K. Roth, L. Pemula, J. Zepeda, B. Schölkopf, T. Brox, P. Gehler. *Towards Total Recall in Industrial Anomaly Detection.* CVPR 2022. [arXiv:2106.08265](https://arxiv.org/abs/2106.08265)
-2. <a id="ref-2"></a>S. Zagoruyko, N. Komodakis. *Wide Residual Networks.* BMVC 2016. [arXiv:1605.07146](https://arxiv.org/abs/1605.07146)
-3. <a id="ref-3"></a>P. Bergmann, M. Fauser, D. Sattlegger, C. Steger. *MVTec AD: A Comprehensive Real-World Dataset for Unsupervised Anomaly Detection.* CVPR 2019. [doi:10.1109/CVPR.2019.00982](https://doi.org/10.1109/CVPR.2019.00982)
-4. <a id="ref-4"></a>O. Sener, S. Savarese. *Active Learning for Convolutional Neural Networks: A Core-Set Approach.* ICLR 2018. [arXiv:1708.00489](https://arxiv.org/abs/1708.00489)
-5. <a id="ref-5"></a>J. Deng, W. Dong, R. Socher, L.-J. Li, K. Li, L. Fei-Fei. *ImageNet: A Large-Scale Hierarchical Image Database.* CVPR 2009. [doi:10.1109/CVPR.2009.5206848](https://doi.org/10.1109/CVPR.2009.5206848)
