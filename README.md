@@ -14,12 +14,9 @@ Metal screw caps for wine and spirit bottles carry a printed logo or text on top
 
 IMD Vista currently supplies classic machine vision for inspecting the print on metal caps, a problem it is not well suited for: it catches only severe defects, such as a print that is missing entirely or shifted mostly off the cap. The classic program has 15 steps: 4 steps that find the cap and turn it upright (`GRAYSCALE`, `CIRCLE_FINDER`, `PATTERN_MATCHER` and `ROTATE`), then 11 steps that check the print, and every new cap design needs these 11 steps set up and tuned by hand. PatchCore keeps the first 4 steps as they are and replaces the 11 with one ([section 4](#4-data-and-preprocessing)).
 
-Customers therefore ask for an inspection that is easy to configure for each new design and works from the first day, with only good caps, before any defective caps have been collected (the cold-start problem). This work shows that PatchCore [[1]](#ref-1) can be that solution, under the conditions of the line:
+Customers therefore ask for an inspection that is easy to configure for each new design and works from the first day, with only good caps, before any defective caps have been collected (the cold-start problem). The line adds two conditions. It runs about 1600 caps per minute, so the inspection on the local PC's graphics card should take 10–15 ms per cap. Defective caps are rare and every defect looks different, so the inspection has to learn from good caps only and treat anything that does not look like them as a defect. The defects are of four types: smudges or scratches on the cap surface, overprint (print where there should be none), missing print, and distorted print.
 
-- The line runs about 1600 caps per minute; the model's inference on the local PC's graphics card should take 10–15 ms per cap.
-- Defective caps are rare and every defect looks different: the model learns from good caps only, and a defect is anything that does not look like them.
-
-**What the model has to find.** Four types of defects: smudges or scratches on the cap surface, overprint (print where there should be none), missing print, and distorted print.
+This leads to the research question: can print defects on real caps be found in V5 within 10–15 ms per cap, learning from good caps only, with a model the operator retrains on the line? This work shows that PatchCore [[1]](#ref-1) can do this.
 
 ## 2. Scope
 
