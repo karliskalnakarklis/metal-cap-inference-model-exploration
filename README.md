@@ -286,7 +286,22 @@ By default the graphics card lowers its clock when it has little to do, and the 
 
 **Same position for every image.** The cap has to sit at the same position and size in every image, so that the mask covers the same area. The preprocessing in V5 has to be set up well. On more complex, colourful designs, the Pattern Matcher that turns the caps upright is also too slow: 17.7 ms on average and up to 40.6 ms, as long as PatchCore itself. A faster way to turn the caps, not yet in V5, is in [Appendix A](#appendix-a-turning-caps-upright).
 
-## 12. Conclusion
+## 12. System Demonstration at the IMD innovation room
+
+The last step before deployment was to run the whole system live on a machine. In the IMD innovation room it runs on a turntable at 720 caps per minute.
+
+<figure class="video"><video src="docs/videos/imd-turntable.mp4" poster="docs/images/imd-turntable.jpg" controls muted playsinline preload="metadata"><a href="docs/videos/imd-turntable.mp4"><img src="docs/images/imd-turntable.jpg" alt="The turntable in the IMD innovation room running the system live; click to play the video"></a></video><figcaption>The turntable in the IMD innovation room, inspecting caps live.</figcaption></figure>
+
+**Test.** 40 good caps were placed on the turntable, and the model was taught on the line from 5 of them. Some caps were then scratched on purpose with a paper knife and put back on the turntable. Every scratched cap was rejected.
+
+<div class="gallery">
+<figure><img src="docs/images/imd-scratch-1.jpg" alt="A cap scratched with a paper knife, as V5 shows it on the turntable"><figcaption><b>Scratched cap</b><br>Scratches made with a paper knife, across the print.</figcaption></figure>
+<figure><img src="docs/images/imd-scratch-2.jpg" alt="The heat map of the same scratched cap in V5"><figcaption><b>Heat map</b> · rejected<br>The same cap: the scratches light up in the heat map.</figcaption></figure>
+</div>
+
+**Outcome.** With this demonstration the solution was presented to IMD, and a trial at the Jägermeister factory was approved for mid-January.
+
+## 13. Conclusion
 
 PatchCore separates good caps from defective ones on all four designs (AUROC 0.77–0.90) at full resolution in about 10 ms per cap, using only good caps. The model runs in V5 as one ONNX file, and the line can build a new one from taught good caps in about 5 seconds; a model built this way inspected 8,005 caps in V5 at 11 ms per cap on average, within the 10–15 ms the line allows. This meets customer requirements: the operator only teaches the model good caps, with no hand-tuned program. The OK/NOK line itself is a setting, not a result: it has no objective reference, so it is set on each line to what the customer counts as a defect.
 

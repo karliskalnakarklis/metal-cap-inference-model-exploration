@@ -170,6 +170,11 @@ article img {
 .photo img { padding: 0; margin: 0; }
 .photo figcaption { margin-top: 8px; font-size: 14px; line-height: 1.5; color: var(--muted); text-align: center; }
 
+/* A video, full text width */
+.video { margin: 8px 0 28px; }
+.video video { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; background: #000; }
+.video figcaption { margin-top: 8px; font-size: 14px; line-height: 1.5; color: var(--muted); text-align: center; }
+
 /* Lead image at the top of the page */
 .lead { margin: 0 0 20px; }
 .lead img { padding: 0; margin: 0; }
