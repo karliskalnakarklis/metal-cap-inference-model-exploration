@@ -6,7 +6,7 @@
 
 ## Abstract
 
-Metal screw caps for wine and spirit bottles carry a printed logo or text on top, and the print is inspected by a camera on the production line. Every cap has to be sorted for defects within 10–15 ms, and defects are uniquely different, so the model should only learn from good caps. We tested **PatchCore** [[1]](#ref-1) on four cap designs: it remembers small tiles of good caps, and a cap has a defect when one of its tiles looks like none of them. It separates good caps from defective ones on all four designs (AUROC 0.77–0.90, where 1.0 is perfect and 0.5 is guessing) in about 10 ms per cap. These values are measured against one expert's strict hand sorting, since cosmetic defects have no objective OK/NOK line. The model runs in IMD Vista V5, and the line can now also build its own model: the operator teaches good caps, and about 5 seconds later the new model appears in V5's model list. A model built this way inspected 8,005 caps in V5 at 11 ms per cap on average, within the 10–15 ms.
+Metal screw caps for wine and spirit bottles carry a printed logo or text on top, and the print is inspected by a camera on the production line. Every cap has to be sorted for defects within 10–15 ms, and defects are uniquely different, so the model should only learn from good caps. We tested **PatchCore** [[1]](#ref-1) on four cap designs: it remembers small tiles of good caps, and a cap has a defect when one of its tiles looks like none of them. It separates good caps from defective ones on all four designs (AUROC 0.77–0.90, where 1.0 is perfect and 0.5 is guessing) in about 10 ms per cap. These values are measured against one expert's strict hand sorting, since cosmetic defects have no objective OK/NOK line. The model runs in IMD Vista V5, and the line can now also build its own model: the operator teaches good caps, and about 5 seconds later the new model appears in V5's model list. A model built this way inspected 8,005 caps in V5 at 11 ms per cap on average, within the 10–15 ms. In a live demonstration on a turntable at IMD, a model taught on the line from 5 good caps rejected every cap scratched on purpose; IMD's experts approved the system, and a trial at the Jägermeister factory is set for mid-January.
 
 ## 1. Introduction
 
@@ -20,13 +20,14 @@ This leads to the research question: can print defects on real caps be found in 
 
 ## 2. Scope
 
-The work went from a local sandbox to the production line in five stages:
+The work went from a local sandbox to the production line in six stages:
 
 1. **Data:** about 1,500 camera images of four cap designs, sorted by hand into good and defective caps and by defect type.
 2. **PatchCore in a sandbox:** written from scratch in Python, with a memory bank built for each design; measured for AUROC and time per cap, and tuned for speed at full camera resolution.
 3. **ONNX model in V5:** the whole model, from image to score and heat map, exported as one ONNX file and placed in V5 on the customer's machine as a trial.
 4. **Integration in V5:** retraining on the line. A self-contained memory bank builder, developed in the sandbox and placed on the line PC's local drive, is started by V5 when the operator teaches good caps, and produces a new model in about 5 seconds.
 5. **Measurement in V5:** a model built on the line inspected 8,005 caps in V5 at 2,000 caps per minute, in 11 ms per cap on average.
+6. **Live demonstration:** on a turntable in the IMD innovation room at 720 caps per minute, taught from 5 good caps on the line, the system rejected every scratched cap; IMD approved a trial at the Jägermeister factory for mid-January.
 
 ## 3. Background: PatchCore
 
@@ -303,7 +304,7 @@ The last step before deployment was to run the whole system live on a machine. I
 
 ## 13. Conclusion
 
-PatchCore separates good caps from defective ones on all four designs (AUROC 0.77–0.90) at full resolution in about 10 ms per cap, using only good caps. The model runs in V5 as one ONNX file, and the line can build a new one from taught good caps in about 5 seconds; a model built this way inspected 8,005 caps in V5 at 11 ms per cap on average, within the 10–15 ms the line allows. This meets customer requirements: the operator only teaches the model good caps, with no hand-tuned program. The OK/NOK line itself is a setting, not a result: it has no objective reference, so it is set on each line to what the customer counts as a defect.
+PatchCore separates good caps from defective ones on all four designs (AUROC 0.77–0.90) at full resolution in about 10 ms per cap, using only good caps. The model runs in V5 as one ONNX file, and the line can build a new one from taught good caps in about 5 seconds; a model built this way inspected 8,005 caps in V5 at 11 ms per cap on average, within the 10–15 ms the line allows. In a live demonstration at IMD it rejected every scratched cap, and IMD approved a trial at the Jägermeister factory for mid-January. This meets customer requirements: the operator only teaches the model good caps, with no hand-tuned program. The OK/NOK line itself is a setting, not a result: it has no objective reference, so it is set on each line to what the customer counts as a defect.
 
 ## Acknowledgements
 
