@@ -108,8 +108,8 @@ PatchCore is written from scratch in Python with PyTorch (`src/common/patchcore.
 <li><b>Sort</b> the caps by hand: the camera images were inspected visually, and perfect or almost perfect caps were separated (<code>OK/</code>) from caps with slight to severe defects (<code>NOK/&lt;defect class&gt;/</code>).</li>
 <li><b>Split</b> the caps into train and validation (<code>split_data.py</code>): train holds only good caps (3/4 of them, at random); validation holds the other good caps and all defective caps.</li>
 <li><b>Build the bank</b> (<code>build_bank.py</code>): a frozen <code>wide_resnet50_2</code> cuts each good cap into 81 × 81 tiles of 1,536 numbers; the most representative 5% of all tiles are kept.</li>
-<li><b>Score</b> each validation cap: every tile's distance to its closest good tile gives a heat map; the cap's score is its worst spot inside the cap.</li>
-<li><b>Measure</b> AUROC (1.0 = perfect separation of good and defective caps) and the time per cap.</li>
+<li><b>Score</b> each validation cap (<code>validation/infer.py</code>): every tile's distance to its closest good tile gives a heat map; the cap's score is its worst spot inside the cap.</li>
+<li><b>Measure</b> (<code>validation/splits.py</code>) AUROC (1.0 = perfect separation of good and defective caps) and the time per cap.</li>
 </ol>
 
 Times were measured on an NVIDIA RTX A4500.
@@ -133,7 +133,7 @@ Times were measured on an NVIDIA RTX A4500.
 
 **No baseline from the classic program.** The classic program catches only severe defects ([section 1](#1-introduction)), and most defects in these images are smaller than that, so it gives no result to compare with.
 
-**PatchCore works for every design, at full image size.** Halving the image is about 3× faster but blurs away small details, which costs a lot on the intricate designs. Which good caps end up in the bank and which in validation changes the AUROC, most for the designs with few good caps. So the good caps of each design were split at random 5 times (3/4 for the bank, 1/4 for validation, as in section 6). For each split a bank was built from 35 of its bank caps and scored on that split's validation caps. Each value below is the average of the 5 results:
+**PatchCore works for every design, at full image size.** Halving the image is about 3× faster but blurs away small details, which costs a lot on the intricate designs. Which good caps end up in the bank and which in validation changes the AUROC, most for the designs with few good caps. So the good caps of each design were split at random 5 times (3/4 for the bank, 1/4 for validation, as in section 6). For each split a bank was built from 35 of its bank caps and scored on that split's validation caps (`src/common/validation/splits.py`). Each value below is the average of the 5 results:
 
 | Cap | 641 px (used) | ~320 px |
 |---|---|---|
@@ -187,7 +187,7 @@ The validation caps of all four designs can be browsed at any threshold in the [
 
 The threshold is what gets deployed, and the person who configures the system sets it:
 
-- **Stored in the model.** Every model carries a threshold distance in its ONNX file: 1.63 for the jagermeister model ([section 9.1](#91-manual-export-the-onnx-file-and-place-it-in-v5)) and for every model built on the line (`settings.json`, [section 9.2](#92-retraining-on-the-line)).
+- **Stored in the model.** Every model carries a threshold distance in its ONNX file: 1.63 for the jagermeister model (`src/export/thresholds.json`, [section 9.1](#91-manual-export-the-onnx-file-and-place-it-in-v5)) and for every model built on the line (`settings.json`, [section 9.2](#92-retraining-on-the-line)).
 - **Shown as 50 in V5.** The model gives V5 the score rescaled so that the stored threshold is 0.5, and V5 shows it × 100. A score of 50 is exactly at the stored threshold, and scores stop at 100, twice the stored threshold (a distance of 3.26 at 1.63).
 - **Set as a tolerance.** In the Neuron2 anomaly step, a cap is rejected when its score is above the tolerance. 50 keeps the stored threshold, a lower value is stricter and a higher one tolerates more. A distance of 1.90, for example, is a tolerance of about 58 on a model with 1.63 stored. The model does not have to be rebuilt.
 - **Set by looking at caps.** There is no right value to look up (section 8.1), so the tolerance is set for each design and line by looking at the rejected caps and the passed caps near it, until the rejects match what the customer counts as a defect.
@@ -209,13 +209,13 @@ This is how the jagermeister model is deployed, as a trial. We connect to the cu
 
 The line builds its own model from the good caps the operator teaches, with no manual step. Nothing in it is specific to one cap design.
 
-**The memory bank builder.** `src/production-deployable/` holds the source; `package.py` makes the memory bank builder in `src/bundle/`, a self-contained folder of 300 MB that is copied as it is to the line PC. It brings its own Python, so nothing is installed.
+**The memory bank builder.** `src/production-deployable/` holds the source; `package.py` makes the memory bank builder in `src/bundle/`, a self-contained folder of 300 MB that is copied as it is to the line PC. It brings its own Python, so nothing is installed. `test_build_model.py` checks its models against PyTorch.
 
 | In the memory bank builder | Size | What it is |
 |---|---|---|
 | `python\` | 156 MB | Python 3.12.10 with numpy, onnxruntime (CPU), onnx and Pillow; no PyTorch |
-| `features.onnx` | 95 MB | The frozen network that describes the tiles |
-| `template.onnx` | 50 MB | The finished model with an empty slot for the bank and the threshold |
+| `features.onnx` | 95 MB | The frozen network that describes the tiles (`export_models.py`) |
+| `template.onnx` | 50 MB | The finished model with an empty slot for the bank and the threshold (`export_models.py`) |
 | `build_model.py` | < 0.1 MB | Reads the images, builds the bank, writes the ONNX file |
 | `settings.json` | < 0.1 MB | The stored threshold (1.63), the image sizes and how much of the bank to keep |
 
@@ -387,7 +387,7 @@ After each method turned the caps back, the methods that turn caps the right way
 
 FFT registration and the CNN can both replace the Pattern Matcher: 1 to 2 ms, and PatchCore finds defects as well as with the Pattern Matcher. Both can run in V5 as an ONNX model, like PatchCore, and be taught on the line ([section 9.2](#92-retraining-on-the-line)). FFT is easier to teach: one cap, done in seconds by the builder as it is. The CNN needs five caps and a minute of training, which needs PyTorch in the builder. Keypoint matching and the CNN rotation bank turn some caps the wrong way, and that is what costs PatchCore its accuracy.
 
-The code and results are in `src/rotation/`: `pc_eval.py` runs the PatchCore check for every method, `bank_eval.py` the same for the CNN rotation bank, and `metal.py` the timings. The keypoint methods need OpenCV, installed next to the scripts with `pip install --target src/rotation/pylibs opencv-python-headless==4.10.0.84`.
+The code and results are in `src/rotation/`: `exp.py` holds FFT registration (`FFTReg`) and the CNNs, `kp.py` the keypoint methods, `pc_eval.py` runs the PatchCore check for every method, `bank_eval.py` the same for the CNN rotation bank, and `metal.py` the timings. The keypoint methods need OpenCV, installed next to the scripts with `pip install --target src/rotation/pylibs opencv-python-headless==4.10.0.84`.
 
 ## Appendix B. The heat map in V5
 
