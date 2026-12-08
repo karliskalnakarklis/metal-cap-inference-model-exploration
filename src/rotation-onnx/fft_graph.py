@@ -1,17 +1,18 @@
 """FFT registration (FFTReg in src/rotation/exp.py, gray) rebuilt from MatMul, Gather and element-wise ops, so that every
-node of the exported ONNX runs on the GPU: no DFT, GridSample or Resize node. Same steps and constants as FFTReg:
+node of the exported ONNX runs on the GPU: no DFT, GridSample or Resize node. Same steps and constants as FFTReg,
+except step 5, which checks all four quarter turns:
 
   1. both images to gray, resized to 256 px (antialiased bilinear, one matrix per axis)
   2. mean removed, round window, 2-D FFT (DFT matrices)
   3. log magnitude, high-pass, sampled on 48 radii x 512 angles over half a turn (fixed bilinear Gather)
   4. every radius normalised; circular correlation over the angle with the reference (rFFT / irFFT as matrices)
      -> the angle, modulo 180 deg
-  5. the cap turned by that angle and by it + 180 deg (bilinear Gather); phase correlation of each with the reference
-     -> the half turn with the higher peak
+  5. the cap turned by that angle + 0, 90, 180 and 270 deg (bilinear Gather); phase correlation of each with
+     the reference -> the quarter turn with the highest peak
 
 Inputs  images, reference   float32 [1, 3, 320, 320], RGB 0-1, as V5 sends them
 Output  result              float32 [1, 1, 3]: angle (deg, 0-360, counter-clockwise, as the Pattern Matcher's ANGLE),
-                            score (phase-correlation peak of that half turn), score of the other half turn
+                            score (phase-correlation peak of that quarter turn), score of the next best quarter turn
 """
 import numpy as np
 import torch
@@ -130,16 +131,21 @@ class FFTRotation(nn.Module):
         xr = (pr[0] * pr[1] + pi[0] * pi[1]).sum(0)                      # sum over radii of cap * conj(reference)
         xi = (pi[0] * pr[1] - pr[0] * pi[1]).sum(0)
         corr = xr @ self.irfft_cos + xi @ self.irfft_sin                  # [512]
-        k = torch.argmax(corr)
+        k = torch.argmax(corr.reshape(1, N_ANG), 1)[0]                   # ArgMax on 2-D: TensorRT needs at least 2
 
-        d = self.turned(small[0], k)                                     # by a and by a + 180 deg
+        # All four quarter turns are candidates: a print whose main shape repeats every 90 deg (MUP's rounded square)
+        # gives two equal peaks 90 deg apart, and the magnitude never tells a from a + 180 deg
+        k2 = k + N_ANG // 2 - N_ANG * (k >= N_ANG // 2).to(torch.int64)  # a + 90 deg (no Mod: TensorRT)
+        d = torch.cat([self.turned(small[0], k), self.turned(small[0], k2)], 0)   # a, a + 180, a + 90, a + 270
+        answers = torch.cat([self.answer[k], self.answer[k2]])
         d = (d - d.mean((1, 2), keepdim=True)) * self.window
         dr, di = self.fft2(d)
         rr = dr * fr[1] + di * fi[1]                                     # D * conj(reference)
         ri = di * fr[1] - dr * fi[1]
-        norm = torch.sqrt(rr * rr + ri * ri) + 1e-3
+        norm = torch.sqrt(rr * rr + ri * ri) + 1e-3                      # phase correlation, as FFTReg
         # highest peak of each candidate, in two steps of 256: one ReduceMax over 65536 values takes 3.4 ms on
         # ONNX Runtime's CUDA provider, two take 0.08 ms
         peak = torch.amax(torch.amax(self.ifft2_real(rr / norm, ri / norm), 2), 1)
-        angle = self.answer[k][torch.argmax(peak)]
-        return torch.stack([angle, peak.max(), peak.min()]).reshape(1, 1, 3)
+        best = torch.argmax(peak.reshape(1, 4), 1)[0]
+        others = torch.where(torch.arange(4, device=peak.device) == best, torch.full_like(peak, -1.0), peak)
+        return torch.stack([answers[best], peak.max(), others.max()]).reshape(1, 1, 3)
