@@ -17,3 +17,7 @@ src/inferenced-results/
 src/bundle/
 src/production-deployable/.cache/
 src/production-deployable/models/
+
+# the rotation ONNX and its results (rebuild with src/rotation-onnx/export_onnx.py, check_onnx.py, evaluate.py)
+src/rotation-onnx/models/
+src/rotation-onnx/results/

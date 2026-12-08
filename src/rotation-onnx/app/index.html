@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FFT rotation ONNX</title>
+<style>
+  :root {
+    --bg: #f5f6f7; --card: #fff; --line: #e2e5e8; --text: #1c2228; --muted: #67717b;
+    --accent: #0e8a6f; --warn: #b7790a; --bad: #c03a2b; --img: #101214;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--text); background: var(--bg); }
+  main { max-width: 1240px; margin: 0 auto; padding: 28px 24px 60px; }
+  h1 { font-size: 22px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  h2 { font-size: 15px; margin: 0 0 12px; }
+  .sub { color: var(--muted); margin: 0 0 22px; max-width: 760px; }
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 18px; }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .tile .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  .tile .big { font-size: 26px; font-weight: 650; margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
+  .tile .small { color: var(--muted); font-size: 12.5px; }
+  .model { display: grid; grid-template-columns: 180px 1fr; gap: 18px; background: var(--card); border: 1px solid var(--line);
+           border-radius: 10px; padding: 16px; margin-bottom: 26px; align-items: start; }
+  .model img { width: 180px; height: 180px; border-radius: 8px; background: var(--img); display: block; }
+  .model dl { display: grid; grid-template-columns: 110px 1fr; gap: 6px 14px; margin: 0; }
+  .model dt { color: var(--muted); }
+  .model dd { margin: 0; }
+  code { font: 12.5px/1.4 ui-monospace, Consolas, monospace; background: #eef0f2; padding: 1px 5px; border-radius: 4px; }
+  .bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .bar select { font: inherit; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(282px, 1fr)); gap: 12px; }
+  .cap { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px; cursor: pointer;
+         transition: border-color .12s, box-shadow .12s; }
+  .cap:hover { border-color: #b9c0c7; box-shadow: 0 2px 10px rgba(0,0,0,.06); }
+  .thumbs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+  .thumbs img { width: 100%; aspect-ratio: 1; border-radius: 6px; background: var(--img); display: block; }
+  .thumbs span { display: block; font-size: 10.5px; color: var(--muted); text-align: center; margin-top: 2px; }
+  .meta { display: flex; justify-content: space-between; align-items: baseline; margin-top: 8px; font-variant-numeric: tabular-nums; }
+  .meta b { font-size: 13px; }
+  .meta .angles { color: var(--muted); font-size: 12px; }
+  .diff { font-weight: 650; font-size: 12.5px; padding: 1px 7px; border-radius: 99px; }
+  .ok { color: var(--accent); background: #e4f4ef; } .warn { color: var(--warn); background: #fbf1dc; } .bad { color: var(--bad); background: #fae5e2; }
+  dialog { border: none; border-radius: 12px; padding: 0; width: min(1080px, 96vw); box-shadow: 0 20px 60px rgba(0,0,0,.3); }
+  dialog::backdrop { background: rgba(20, 24, 28, .55); }
+  .dhead { display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; border-bottom: 1px solid var(--line); }
+  .dhead button { font: inherit; font-size: 20px; line-height: 1; border: none; background: none; cursor: pointer; color: var(--muted); }
+  .dbody { padding: 18px 20px 20px; display: grid; grid-template-columns: 1fr 300px; gap: 20px; }
+  .views { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .views figure { margin: 0; }
+  .views img { width: 100%; aspect-ratio: 1; border-radius: 8px; background: var(--img); display: block; }
+  .views figcaption { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .frame { margin-top: 12px; }
+  .frame img { width: 100%; max-width: 420px; border-radius: 8px; display: block; background: var(--img); }
+  .side h3 { margin: 0 0 8px; font-size: 13px; }
+  .side input[type=range] { width: 100%; }
+  .row { display: flex; gap: 8px; align-items: center; margin: 6px 0 14px; }
+  .row button { font: inherit; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); cursor: pointer; }
+  .row button:hover { border-color: #b9c0c7; }
+  .turn { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; min-width: 70px; }
+  .out { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; font-variant-numeric: tabular-nums; }
+  .out div:nth-child(odd) { color: var(--muted); }
+  .out div:nth-child(even) { text-align: right; font-weight: 600; }
+  .note { color: var(--muted); font-size: 12px; margin-top: 14px; }
+  @media (max-width: 900px) { .tiles { grid-template-columns: repeat(2, 1fr); } .dbody { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>FFT rotation ONNX</h1>
+  <p class="sub">One fixed ONNX model with two inputs: the cap and the taught reference. It finds the cap's angle by FFT
+    registration and runs entirely on the GPU. Below: the 47 Jägermeister caps as the camera took them, against the
+    angle V5's Pattern Matcher found for the same cap.</p>
+  <section class="tiles" id="tiles"></section>
+  <section class="model" id="model"></section>
+  <div class="bar">
+    <h2 id="count">Caps</h2>
+    <label>Sort <select id="sort">
+      <option value="id">by cap</option>
+      <option value="diff">by difference to V5</option>
+      <option value="score">by score</option>
+    </select></label>
+  </div>
+  <section class="grid" id="grid"></section>
+</main>
+
+<dialog id="detail">
+  <div class="dhead"><h2 id="dtitle" style="margin:0"></h2><button id="close" aria-label="Close">&times;</button></div>
+  <div class="dbody">
+    <div>
+      <div class="views">
+        <figure><img id="vcrop" alt="Model input"><figcaption id="ccrop">Model input</figcaption></figure>
+        <figure><img id="vup" alt="Turned upright by the ONNX"><figcaption>Turned back by the ONNX angle</figcaption></figure>
+        <figure><img id="vv5" alt="V5 upright"><figcaption>V5 upright (Pattern Matcher + Rotate)</figcaption></figure>
+      </div>
+      <div class="frame"><img id="vframe" alt="Camera frame"><figcaption class="note">Camera frame: the cap found
+        (green) and the 351 px crop (yellow).</figcaption></div>
+    </div>
+    <div class="side">
+      <h3>Turn the cap by an extra angle</h3>
+      <div class="row"><span class="turn" id="turnv">0°</span>
+        <button id="rand">Random</button><button id="zero">0°</button></div>
+      <input type="range" id="turn" min="0" max="359" step="1" value="0">
+      <h3 style="margin-top:18px">ONNX, run live on the GPU</h3>
+      <div class="out" id="out"></div>
+      <p class="note">Expected = V5's angle of the cap + the extra turn. The score is the phase-correlation peak of the
+        chosen half turn; the other half turn's peak is the second value.</p>
+      <p class="note">After the GPU has been idle, the first calls take 10–150 ms while its clock rises, then about
+        2 ms. On the line PC the NVIDIA power management mode is set to maximum performance.</p>
+    </div>
+  </div>
+</dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+const deg = v => `${v.toFixed(2)}°`;
+const cls = d => Math.abs(d) < 1 ? "ok" : Math.abs(d) < 2 ? "warn" : "bad";
+let caps = [], current = null, timer = null;
+
+function tile(label, big, small) {
+  return `<div class="tile"><div class="label">${label}</div><div class="big">${big}</div><div class="small">${small}</div></div>`;
+}
+
+async function load() {
+  const d = await (await fetch("/api/data")).json();
+  const s = d.evaluation.summary, c = d.check;
+  const onGpu = Object.entries(c.placement);
+  const cuda = (c.placement.CUDAExecutionProvider || []).length;
+  const all = onGpu.reduce((n, [, ops]) => n + ops.length, 0);
+  $("tiles").innerHTML =
+    tile("Agreement with V5", `${s.median_abs_error_deg.toFixed(2)}°`,
+         `median difference · max ${s.max_abs_error_deg.toFixed(2)}° · ${s.over_2deg} of ${s.caps} over 2°`) +
+    tile("Same as FFTReg (PyTorch)", `${c.same_as_fftreg.max_diff_deg.toFixed(3)}°`,
+         `max difference over ${c.same_as_fftreg.cases} cases`) +
+    tile("On the GPU", `${cuda} / ${all}`,
+         `op types on CUDA · ${c.loads_without_cpu_fallback === true ? "loads with CPU fallback off" : "CPU fallback needed"}`) +
+    tile("Time per call", `${c.time_onnx.median_ms.toFixed(2)} ms`,
+         `median · p99 ${c.time_onnx.p99_ms.toFixed(2)} ms · ${c.gpu}`);
+  $("model").innerHTML = `<img src="/img/reference.png?size=360" alt="Reference">
+    <dl>
+      <dt>Reference</dt><dd>Cap 0002 as V5 turned it upright: 0° is this orientation. <code>${d.evaluation.reference}</code></dd>
+      <dt>Model</dt><dd><code>models/fft_rotation.onnx</code>, ${d.model_mb} MB, built once; nothing in it depends on the cap design</dd>
+      <dt>Inputs</dt><dd><code>images</code> and <code>reference</code>, float32 [1, 3, 320, 320], RGB 0–1, 5 px black border, as V5 sends them</dd>
+      <dt>Output</dt><dd><code>result</code> [1, 1, 3]: angle (0–360°, counter-clockwise, like the Pattern Matcher's ANGLE), score, score of the other half turn</dd>
+      <dt>Ops</dt><dd>${(c.placement.CUDAExecutionProvider || []).join(", ")}</dd>
+      <dt>Runtime</dt><dd>ONNX Runtime ${c.onnxruntime}, CUDA provider; TF32 on or off gives the same angles (max difference ${c.tf32_off_vs_on.max_diff_deg.toFixed(3)}°)</dd>
+    </dl>`;
+  caps = d.evaluation.caps;
+  $("count").textContent = `${caps.length} caps`;
+  render();
+}
+
+function render() {
+  const by = $("sort").value;
+  const list = [...caps].sort((a, b) => by === "diff" ? Math.abs(b.error) - Math.abs(a.error)
+                                      : by === "score" ? a.score - b.score : a.id.localeCompare(b.id));
+  $("grid").innerHTML = list.map(c => `
+    <div class="cap" data-id="${c.id}">
+      <div class="thumbs">
+        <div><img loading="lazy" src="/img/${c.id}/crop.png?size=120" alt=""><span>camera</span></div>
+        <div><img loading="lazy" src="/img/${c.id}/upright.png?size=120" alt=""><span>ONNX upright</span></div>
+        <div><img loading="lazy" src="/img/${c.id}/v5.png?size=120" alt=""><span>V5 upright</span></div>
+      </div>
+      <div class="meta"><b>Cap ${c.id}</b>
+        <span class="angles">ONNX ${deg(c.onnx_angle)} · V5 ${deg(c.v5_angle)}</span>
+        <span class="diff ${cls(c.error)}">${c.error >= 0 ? "+" : ""}${c.error.toFixed(2)}°</span></div>
+    </div>`).join("");
+  document.querySelectorAll(".cap").forEach(el => el.onclick = () => open(el.dataset.id));
+}
+
+function open(id) {
+  current = caps.find(c => c.id === id);
+  $("dtitle").textContent = `Cap ${id}`;
+  $("vv5").src = `/img/${id}/v5.png?size=320`;
+  $("vframe").src = `/img/${id}/frame.png`;
+  $("turn").value = 0;
+  $("detail").showModal();
+  runLive(0);
+}
+
+async function runLive(turn) {
+  $("turnv").textContent = `${turn}°`;
+  const id = current.id;
+  const r = await (await fetch(`/api/run?id=${id}&turn=${turn}`)).json();
+  if (current.id !== id || Number($("turn").value) !== turn) return;
+  $("vcrop").src = `/img/${id}/crop.png?turn=${turn}&size=320`;
+  $("ccrop").textContent = turn ? `Model input, turned by an extra ${turn}°` : "Model input (camera crop)";
+  $("vup").src = `/img/${id}/upright.png?turn=${turn}&angle=${r.angle}&size=320`;
+  $("out").innerHTML = `
+    <div>Angle found</div><div>${deg(r.angle)}</div>
+    <div>Expected</div><div>${deg(r.expected)}</div>
+    <div>Difference</div><div><span class="diff ${cls(r.error)}">${r.error >= 0 ? "+" : ""}${r.error.toFixed(2)}°</span></div>
+    <div>Score / other half turn</div><div>${r.score.toFixed(3)} / ${r.score_other.toFixed(3)}</div>
+    <div>Time of the call</div><div>${r.ms.toFixed(2)} ms</div>`;
+}
+
+$("turn").oninput = e => { clearTimeout(timer); const t = Number(e.target.value); $("turnv").textContent = `${t}°`; timer = setTimeout(() => runLive(t), 90); };
+$("rand").onclick = () => { const t = Math.floor(Math.random() * 360); $("turn").value = t; runLive(t); };
+$("zero").onclick = () => { $("turn").value = 0; runLive(0); };
+$("close").onclick = () => $("detail").close();
+$("detail").addEventListener("click", e => { if (e.target === $("detail")) $("detail").close(); });
+$("sort").onchange = render;
+load();
+</script>
+</body>
+</html>
