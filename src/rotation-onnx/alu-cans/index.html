@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FFT rotation on alu cans</title>
+<style>
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: #1c2228; background: #f5f6f7; }
+  main { display: grid; grid-template-columns: 300px 1fr; gap: 24px; padding: 24px; align-items: start; }
+  aside { position: sticky; top: 24px; }
+  h2 { font-size: 14px; margin: 16px 0 2px; }
+  .data { color: #67717b; font-size: 12.5px; margin-bottom: 8px; word-break: break-all; }
+  #datasets { display: flex; border: 1px solid #d5dadf; border-radius: 8px; overflow: hidden; background: #fff; }
+  #datasets button { flex: 1; font: inherit; border: none; background: none; padding: 6px 10px; cursor: pointer; color: #67717b; }
+  #datasets button + button { border-left: 1px solid #d5dadf; }
+  #datasets button.on { background: #e4f4ef; color: #0e8a6f; font-weight: 600; }
+  img { width: 100%; aspect-ratio: 1; border-radius: 6px; background: #101214; display: block; }
+  #cans { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+  .can { padding: 6px; border-radius: 8px; }
+  #cans .can { cursor: pointer; }
+  #cans .can:hover { background: #e6e9ec; }
+  .label { color: #67717b; font-size: 12.5px; margin-bottom: 3px; }
+  .label b { color: #1c2228; }
+  .empty { color: #67717b; padding: 6px; }
+  dialog { border: none; border-radius: 12px; padding: 10px; width: min(760px, 96vw, 100vh - 110px); outline: none; }
+  dialog::backdrop { background: rgba(20, 24, 28, .6); }
+  dialog .label { font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <aside>
+    <div id="datasets"></div>
+    <h2 id="refTitle">Reference</h2>
+    <div class="data" id="data"></div>
+    <img id="refImg" alt="The reference can">
+  </aside>
+  <section id="cans"></section>
+</main>
+<!-- Click a can to see it large. Arrow keys step through the cans. Click or Escape closes. -->
+<dialog id="dlg"><div class="can" id="big"></div></dialog>
+<script>
+const $ = id => document.getElementById(id);
+const dlg = $("dlg");
+let dir = "", cans = [], current = 0;
+
+const can = c => `
+  <div class="label"><b>${c.id}</b> · turned ${c.angle.toFixed(1)}°</div>
+  <img src="${dir}/turned/${c.id}.jpg" alt="${c.id} turned to the reference" loading="lazy">`;
+
+function inspect(i) {
+  current = (i + cans.length) % cans.length;
+  $("big").innerHTML = can(cans[current]);
+  if (!dlg.open) dlg.showModal();
+}
+
+function show(name) {
+  dir = `results/${name}`;
+  history.replaceState(null, "", `#${name}`);
+  document.querySelectorAll("#datasets button").forEach(b => b.classList.toggle("on", b.textContent === name));
+  fetch(`${dir}/alignment.json`).then(r => r.ok ? r.json() : null).then(d => {
+    if (!d) {
+      cans = [];
+      $("refTitle").textContent = "No results yet";
+      $("data").textContent = "";
+      $("refImg").removeAttribute("src");
+      $("cans").innerHTML = `<div class="empty">No results for ${name} yet. align.py is still running, or run
+        <code>python align.py ${name}</code>, then reload this page.</div>`;
+      return;
+    }
+    cans = d.cans;
+    $("refTitle").textContent = `Reference ${d.reference}`;
+    $("data").textContent = `${d.data} · first ${d.cans.length} of ${d.cans_in_folder} cans`;
+    $("refImg").src = `${dir}/reference.jpg`;
+    $("cans").innerHTML = cans.map((c, i) => `<div class="can" data-i="${i}">${can(c)}</div>`).join("");
+    window.scrollTo(0, 0);
+  });
+}
+
+$("datasets").addEventListener("click", e => { if (e.target.tagName === "BUTTON") show(e.target.textContent); });
+$("cans").addEventListener("click", e => {
+  const el = e.target.closest(".can");
+  if (el) inspect(+el.dataset.i);
+});
+dlg.addEventListener("click", () => dlg.close());
+document.addEventListener("keydown", e => {
+  if (dlg.open && e.key === "ArrowLeft") inspect(current - 1);
+  if (dlg.open && e.key === "ArrowRight") inspect(current + 1);
+});
+
+fetch("results/datasets.json").then(r => r.json()).then(names => {
+  $("datasets").innerHTML = names.map(n => `<button>${n}</button>`).join("");
+  const wanted = location.hash.slice(1);
+  show(names.includes(wanted) ? wanted : names[0]);
+});
+</script>
+</body>
+</html>

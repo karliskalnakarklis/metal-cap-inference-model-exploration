@@ -1,5 +1,8 @@
 .venv/
 
+# alu can images, too large for git
+data/alu-cans-rotation/
+
 # split copies of the images (rebuild with src/common/split_data.py)
 src/training-data/*/train/
 src/training-data/*/validation/
@@ -18,6 +21,7 @@ src/bundle/
 src/production-deployable/.cache/
 src/production-deployable/models/
 
-# the rotation ONNX and its results (rebuild with src/rotation-onnx/export_onnx.py, check_onnx.py, evaluate.py)
+# the rotation ONNX (rebuild with src/rotation-onnx/export_onnx.py)
 src/rotation-onnx/models/
-src/rotation-onnx/results/
+# alu can alignment images (rebuild with src/rotation-onnx/alu-cans/align.py)
+src/rotation-onnx/alu-cans/results*/
