@@ -1,0 +1,23 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "site-preview",
+      "runtimeExecutable": "C:\\metal-cap-inference-model-exploration\\.venv\\Scripts\\python.exe",
+      "runtimeArgs": ["-m", "http.server", "8765", "--bind", "127.0.0.1", "--directory", "C:\\Users\\Karlis.Kalnakarklis\\AppData\\Local\\Temp\\claude\\d0d8b579a808a790\\0f96f099-a530-4656-a92b-d9d78fccea23\\scratchpad\\site"],
+      "port": 8765
+    },
+    {
+      "name": "rotation-onnx-app",
+      "runtimeExecutable": "C:\\metal-cap-inference-model-exploration\\.venv\\Scripts\\python.exe",
+      "runtimeArgs": ["C:\\metal-cap-inference-model-exploration\\src\\rotation-onnx\\app\\server.py", "--port", "8770"],
+      "port": 8770
+    },
+    {
+      "name": "alu-cans-viewer",
+      "runtimeExecutable": "C:\\metal-cap-inference-model-exploration\\.venv\\Scripts\\python.exe",
+      "runtimeArgs": ["C:\\metal-cap-inference-model-exploration\\src\\rotation-onnx\\alu-cans\\viewer.py", "--port", "8771"],
+      "port": 8771
+    }
+  ]
+}

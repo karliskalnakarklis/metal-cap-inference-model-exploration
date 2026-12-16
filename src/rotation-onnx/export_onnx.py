@@ -1,4 +1,4 @@
-"""Export the FFT rotation graph as one fixed ONNX file: models/fft_rotation.onnx.
+"""Export the FFT rotation graph (fft_graph.py) as one fixed ONNX file: models/fft_rotation.onnx.
 
 Built once, then copied to V5 (C:\\IMDv5\\v5\\cfg\\neuron\\). Nothing in it depends on a cap design: the taught cap comes
 in as the second input. Metadata as V5's Neuron2MetaData reads it: image_size 320, batch_size 1, no version (so V5
@@ -6,14 +6,16 @@ feeds the input named 'images' and passes the [1, 1, 3] output through as three 
 usage: python export_onnx.py
 """
 from datetime import date
+from pathlib import Path
 
 import onnx
 import torch
 
-from caps import MODEL, MODEL_SIZE
 from fft_graph import FFTRotation
 
-OPSET = 17   # as the PatchCore models; ONNX Runtime 1.16 (V5) supports up to 19
+MODEL = Path(__file__).resolve().parent / "models" / "fft_rotation.onnx"
+MODEL_SIZE = 320   # V5 scales the cap crop to the model's image_size
+OPSET = 17         # as the PatchCore models; ONNX Runtime 1.16 (V5) supports up to 19
 
 
 def main():
@@ -27,7 +29,7 @@ def main():
     meta = {"image_size": str(MODEL_SIZE), "batch_size": "1", "type": "rotation", "creator": "rotation-onnx",
             "creation_date": date.today().isoformat(),
             "description": "FFT registration: angle of 'images' relative to 'reference' (deg, counter-clockwise), "
-                           "phase-correlation score, score of the other half turn"}
+                           "phase-correlation score, score of the next best quarter turn"}
     for k, v in meta.items():
         m.metadata_props.append(onnx.StringStringEntryProto(key=k, value=v))
     onnx.checker.check_model(m)
