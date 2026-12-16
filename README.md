@@ -6,7 +6,7 @@
 
 ## Abstract
 
-Metal screw caps for wine and spirit bottles carry a printed logo or text on top, and the print is inspected by a camera on the production line. Every cap has to be sorted for defects within 10–15 ms, and defects are uniquely different, so the model should only learn from good caps. We tested **PatchCore** [[1]](#ref-1) on four cap designs: it remembers small tiles of good caps, and a cap has a defect when one of its tiles looks like none of them. It separates good caps from defective ones on all four designs (AUROC 0.77–0.90, where 1.0 is perfect and 0.5 is guessing) in about 10 ms per cap. These values are measured against one expert's strict hand sorting, since cosmetic defects have no objective OK/NOK line. The model runs in IMD Vista V5, and the line can now also build its own model: the operator teaches good caps, and about 5 seconds later the new model appears in V5's model list. A model built this way inspected 8,005 caps in V5 at 11 ms per cap on average, within the 10–15 ms. In a live demonstration on a turntable at IMD, a model taught on the line from 5 good caps rejected every cap scratched on purpose; IMD's experts approved the system, and a trial at the Jägermeister factory is set for mid-January.
+Metal screw caps for wine and spirit bottles carry a printed logo or text on top, and the print is inspected by a camera on the production line. Every cap has to be sorted for defects within 10–15 ms, and defects are uniquely different, so the model should only learn from good caps. We tested **PatchCore** [[1]](#ref-1) on four cap designs: it remembers small tiles of good caps, and a cap has a defect when one of its tiles looks like none of them. It separates good caps from defective ones on all four designs (AUROC 0.77–0.90, where 1.0 is perfect and 0.5 is guessing) in about 10 ms per cap. These values are measured against the author's strict hand sorting, since cosmetic defects have no objective OK/NOK line; against such a sorting, 1.0 cannot be reached. The model runs in IMD Vista V5, and the line can now also build its own model: the operator teaches good caps, and about 5 seconds later the new model appears in V5's model list. A model built this way inspected 8,005 caps in V5 at 11 ms per cap on average, within the 10–15 ms. In a live demonstration on a turntable at IMD, a model taught on the line from 5 good caps rejected every cap scratched on purpose; IMD's experts approved the system, and a trial at the Jägermeister factory is set for mid-January.
 
 ## 1. Introduction
 
@@ -46,10 +46,18 @@ The work went from a local sandbox to the production line in six stages:
 
 ![How PatchCore builds a memory bank and scores a cap](docs/patchcore.svg)
 
+**ResNet-50, the engine underneath.** A human inspector does not check a cap pixel by pixel. They see letters, lines and textures, and notice when one of them looks wrong. ResNet-50, a neural network that has learned to recognise images, gives the computer a similar way of seeing: it turns each small area of a cap into a description of what is there. PatchCore stores these descriptions of good caps in its memory bank and compares the descriptions of every new cap against them.
+
+A neural network for images is a chain of steps, called layers. Each layer combines what the layer before it found into something a little more complex: the first layers react to edges and changes in brightness, the middle layers to textures and shapes such as the stroke of a letter, and the last layers to whole objects. In 2015, ResNet [[6]](#ref-6) solved a problem that held these networks back: adding more layers often made them worse instead of better. In ResNet, each block of layers passes its input straight on through a shortcut and only learns the difference to add to it, the residual, much like editing a text instead of rewriting it. Extra layers then no longer hurt, and much deeper networks can be trained.
+
+ResNet-50 is the version with 50 layers, grouped into four stages (`layer1` to `layer4` in the code). It was trained on ImageNet [[5]](#ref-5), about 1.2 million everyday photos in 1,000 classes such as dogs, cars and cups. To tell these apart, its layers had to learn to see edges, textures and shapes in general, which is why ResNet became a standard starting point across computer vision. This work uses the wide version, `wide_resnet50_2` [[2]](#ref-2), as the PatchCore authors do: the same 50 layers, with twice as many numbers inside each block.
+
+PatchCore uses the network for feature extraction. The network is never retrained (it is *frozen*), and its final answer, such as "this is a dog", is not used. PatchCore only takes what two of its middle stages, `layer2` and `layer3`, compute on the way there. These stages describe texture and shape at the scale at which print defects appear, such as a smudge across a letter or a missing stroke. The first stage, `layer1`, sees little more than edges and grain, and the last, `layer4`, thinks in ImageNet's object classes, which say little about a cap. Because the network has already learned to see, nothing has to be trained for a new design: a few good caps are enough to build the memory bank.
+
 **Tile descriptions.** Two good caps never match pixel for pixel: the cap sits a pixel or two differently, the light changes and the camera adds noise. So PatchCore does not compare pixels. It lets a neural network describe each small area of the cap, a tile, with a list of numbers, chosen so that tiles that look alike get lists that are close. This takes four ideas:
 
-1. **A network that has already learned to see.** `wide_resnet50_2` [[2]](#ref-2) is an image-recognition network trained on ImageNet [[5]](#ref-5), about 1.2 million everyday photos in 1,000 classes. PatchCore uses it as it is and never retrains it (it is *frozen*). Its final answer, such as "this is a dog", is not used; only what it computes on the way there.
-2. **The middle layers.** The network works in a chain of stages called layers. Each layer turns the image into a grid, where every cell describes one area of the image with a list of numbers (its *features*). Early layers react to simple things such as edges and grain; late layers react to whole objects from ImageNet's classes, which say little about a cap. The middle layers, `layer2` and `layer3`, describe local texture and shape, such as the stroke of a letter or the corner of a logo: the scale at which print defects appear. At 641 × 641 px, `layer2` gives an 81 × 81 grid (one cell every 8 px) with 512 numbers per cell, and `layer3` a coarser 41 × 41 grid (one cell every 16 px) with 1,024 numbers per cell.
+1. **A network that has already learned to see.** The cap, at 641 × 641 px, goes through the frozen `wide_resnet50_2` described above. The network is never retrained.
+2. **The middle layers.** Only `layer2` and `layer3` are used. Each turns the image into a grid, where every cell describes one area of the image with a list of numbers (its *features*): `layer2` gives an 81 × 81 grid (one cell every 8 px) with 512 numbers per cell, and `layer3` a coarser 41 × 41 grid (one cell every 16 px) with 1,024 numbers per cell.
 3. **A little context.** Each cell's numbers are averaged with those of its 3 × 3 neighbours. A tile then also knows a little of its surroundings, so a shift of a pixel or two changes its description only slightly.
 4. **One description per tile.** The `layer3` grid is enlarged to 81 × 81 and joined to `layer2`. Every tile now has 512 numbers for fine detail and 1,024 for the wider context: 1,536 numbers in all.
 
@@ -98,14 +106,14 @@ This is how the model judges one cap, and how the score and the threshold are de
 <figure><img src="docs/images/distorted-print.png" alt="Distorted print, score 2.66"><figcaption><b>Distorted print</b> · score 2.66 · generated<br>The print is smeared: every character is repeated with a sideways shift.</figcaption></figure>
 </div>
 
-Smudges and scratches are real defects from the line (the `smudge-scratch` class). The other three types were not in the line images; they were tested on images generated with Gemini, 3 of each in the custom printed font cap's validation set.
+Smudges and scratches are real defects from the line (the `smudge-scratch` class). The other three types were not in the line images; they were tested on images generated with Gemini, 3 of each in the custom printed font cap's validation set. Whether such images are a fair test of the model is an open question ([section 11](#11-limitations)).
 
 ## 6. Implementation
 
 PatchCore is written from scratch in Python with PyTorch (`src/common/patchcore.py`), so that every step can be fitted to the caps and the result exported as one ONNX file that V5 can run. One process for all designs, in `src/common/`:
 
 <ol start="0">
-<li><b>Sort</b> the caps by hand: the camera images were inspected visually, and perfect or almost perfect caps were separated (<code>OK/</code>) from caps with slight to severe defects (<code>NOK/&lt;defect class&gt;/</code>).</li>
+<li><b>Sort</b> the caps by hand: the author inspected the camera images by eye and separated perfect or almost perfect caps (<code>OK/</code>) from caps with slight to severe defects (<code>NOK/&lt;defect class&gt;/</code>).</li>
 <li><b>Split</b> the caps into train and validation (<code>split_data.py</code>): train holds only good caps (3/4 of them, at random); validation holds the other good caps and all defective caps.</li>
 <li><b>Build the bank</b> (<code>build_bank.py</code>): a frozen <code>wide_resnet50_2</code> cuts each good cap into 81 × 81 tiles of 1,536 numbers; the most representative 5% of all tiles are kept.</li>
 <li><b>Score</b> each validation cap (<code>validation/infer.py</code>): every tile's distance to its closest good tile gives a heat map; the cap's score is its worst spot inside the cap.</li>
@@ -127,37 +135,51 @@ Times were measured on an NVIDIA RTX A4500.
 
 ## 7. Results
 
-**How the results are measured.** The model does not decide OK or NOK by itself: it ranks caps by how unusual they look, and the threshold turns that ranking into a decision. The main measure, AUROC (area under the ROC curve), tests the ranking. It answers one question: take one good and one defective cap at random; how often does the defective cap get the higher score? 1.0 means always, so some threshold separates good from defective caps perfectly; 0.5 means no better than tossing a coin. AUROC does not depend on where the threshold is set, so it measures the model itself rather than one setting of it.
+**How the results are measured.** The main measure is the AUROC (area under the receiver operating characteristic curve). It comes from a simple picture. The model gives every cap a score, and every cap above a threshold is rejected. For one threshold, two shares can be counted: the share of defective caps that are caught, and the share of good caps that are wrongly rejected. A very high threshold rejects nothing; a very low one rejects everything. Moving the threshold from one end to the other traces a curve, the ROC curve, with the share of good caps rejected across and the share of defective caps caught upwards. A good model catches defective caps before it starts rejecting good ones, so its curve rises steeply and stays close to the top-left corner, where every defective cap is caught and no good cap is rejected. The AUROC is the area under this curve: 1.0 for a perfect model, 0.5 for one that is no better than guessing. The area can also be counted directly: pair every good cap with every defective cap and check which of the two scores higher. The AUROC is the share of pairs in which the defective cap scores higher, a tie counting as half.
 
-**What the test is compared against.** Cosmetic defects have no objective ground truth: where a slight mark becomes a reject is the customer's decision, not a property of the cap. The only reference here is the hand sorting of section 6: real caps from the line, sorted by eye by one person with a strict rule, `OK` for perfect or almost perfect caps and `NOK` for anything with even a slight defect. For many caps the call is ambiguous, and looking again at the caps the model "got wrong", many turned out to be borderline or in the wrong folder. The AUROC values therefore say how well the model's ranking agrees with one strict inspector, not how often it is right; with the folder errors corrected they would likely be somewhat higher. A count of rejected caps would depend on both the chosen threshold and this sorting, so it is not reported.
+**Why AUROC.** It covers every threshold at once, so it measures the model itself rather than one setting of it. It is the measure the PatchCore authors and the MVTec AD benchmark report. And it is not distorted by uneven numbers of good and defective caps: a model that rejected every cap would still be right for 304 of the 372 Man Silhouette validation caps (82%), but its AUROC would be 0.5.
+
+**A business decision.** Where on the curve a line runs is a business decision, not a property of the model. Every good cap rejected is wasted product; every defective cap missed reaches the customer. A customer who cannot accept complaints sets a lower threshold and rejects more good caps; one who cannot afford waste sets a higher threshold and lets more slight defects pass. The model decides how good these trade-offs are; the customer picks one of them when the threshold is set on the line ([section 8](#8-the-threshold)).
+
+**An example.** The figure below shows the curve for the Man Silhouette caps. Without rejecting a single good cap, the model already catches 42% of the defective caps: those whose worst spot scores higher than every good cap. If 20% of the good caps may be rejected, 80% of the defective caps are caught. The last few cost much more: catching 99% of the defective caps would reject about 70% of the good caps, because those defective caps score like good ones. The curve is the average of the 5 splits described below, each with a bank of 10 good caps and 68 good and 304 defective caps to test, lightly smoothed. Each split thus has 68 × 304 = 20,672 pairs of a good and a defective cap. In the five splits, the defective cap scored higher in 90.5%, 90.2%, 92.1%, 89.7% and 86.8% of these pairs, and the average of these five shares, 0.90, is the AUROC (0.897 in the tables below). Every AUROC in this paper is such a share of correctly ranked pairs, averaged over several splits of the good caps.
+
+<figure class="photo"><img src="docs/images/man-defect-heatmap.png" alt="A defective Man Silhouette cap and its heat map" style="margin-bottom: 12px"><img src="docs/images/roc-man-silhouette.png" alt="ROC curve of the Man Silhouette caps, AUROC 0.90"><figcaption>A defective Man Silhouette cap with its heat map (top) and the ROC curve of the Man Silhouette caps (bottom).</figcaption></figure>
+
+**What the test is compared against.** Cosmetic defects have no objective ground truth: where a slight mark becomes a reject is the customer's decision, not a property of the cap. The only reference here is the hand sorting of section 6, done by eye by the author with a strict rule: `OK` for perfect or almost perfect caps and `NOK` for anything with even a slight defect. For many caps the call is ambiguous, and looking again at the caps the model "got wrong", many turned out to be borderline or in the wrong folder. The AUROC values therefore say how well the model's ranking agrees with the author's sorting, not how often it is right. Borderline caps fall on both sides of such a sorting, so no model can reach an AUROC of 1.0 against it. A count of rejected caps would depend on the threshold and this sorting, so it is not reported.
 
 **No baseline from the classic program.** The classic program catches only severe defects ([section 1](#1-introduction)), and most defects in these images are smaller than that, so it gives no result to compare with.
 
-**PatchCore works for every design, at full image size.** Halving the image is about 3× faster but blurs away small details, which costs a lot on the intricate designs. Which good caps end up in the bank and which in validation changes the AUROC, most for the designs with few good caps. So the good caps of each design were split at random 5 times (3/4 for the bank, 1/4 for validation, as in section 6). For each split a bank was built from 35 of its bank caps and scored on that split's validation caps (`src/common/validation/splits.py`). Each value below is the average of the 5 results:
+**PatchCore works for every design, at full image size.** Halving the image is about 3× faster but blurs away small details, which costs a lot on the intricate designs. Which good caps end up in the bank and which in validation changes the AUROC, most for the designs with few good caps. So the good caps of each design were split at random 5 times (3/4 for the bank, 1/4 for validation, as in section 6). For each split a bank was built from 35 of its bank caps and scored on that split's validation caps (`src/common/validation/splits.py`). Repeated runs of the same split can differ slightly: the network runs in 16-bit on the graphics card, and the library that runs it may choose a different way of computing each layer in every run. For Jägermeister with 35 good caps, the average over the 5 splits ranged from 0.769 to 0.784 between runs. The time per cap was measured on the first split: every validation cap was checked one at a time, as in V5, from its pixels in memory to its score and heat map (`src/common/validation/timing.py`). Each AUROC below is the average of the 5 splits, with the mean time per cap in brackets:
 
 | Cap | 641 px (used) | ~320 px |
 |---|---|---|
-| Custom Font Text | 10.3 ms · AUROC 0.876 | 4.5 ms · AUROC 0.847 |
-| Man Silhouette | 9.9 ms · AUROC 0.897 | 4.0 ms · AUROC 0.893 |
-| Bear on Bicycle | 9.8 ms · AUROC 0.825 | 3.9 ms · AUROC 0.744 |
-| Jägermeister | 10.9 ms · AUROC 0.769 | 2.8 ms · AUROC 0.624 |
-| **Average** | **10.2 ms · AUROC 0.842** | **3.8 ms · AUROC 0.777** |
+| Custom Font Text | AUROC 0.876 (9.6 ms) | AUROC 0.847 (3.5 ms) |
+| Man Silhouette | AUROC 0.897 (9.7 ms) | AUROC 0.893 (3.4 ms) |
+| Bear on Bicycle | AUROC 0.825 (9.6 ms) | AUROC 0.744 (3.5 ms) |
+| Jägermeister | AUROC 0.769 (9.7 ms) | AUROC 0.624 (3.3 ms) |
+| **Average** | **AUROC 0.842 (9.7 ms)** | **AUROC 0.777 (3.4 ms)** |
 
-**Simple designs can run at half size.** The Custom Font Text cap and the Man Silhouette cap have few fine details, so halving the image changes the result little (AUROC 0.876 → 0.847 and 0.897 → 0.893), while the time per cap drops more than 2×, to about 4 ms. For Bear on Bicycle and Jägermeister the AUROC falls by 0.08–0.15, so they need the full size. The image size can therefore be chosen for each design: smaller for simple prints when the line needs more speed.
+**Simple designs can run at half size.** The Custom Font Text cap and the Man Silhouette cap have few fine details, so halving the image changes the result little (AUROC 0.876 → 0.847 and 0.897 → 0.893), while the time per cap drops almost 3×, to about 3.4 ms. For Bear on Bicycle and Jägermeister the AUROC falls by 0.08–0.15, so they need the full size. The image size can therefore be chosen for each design: smaller for simple prints when the line needs more speed.
+
+**The time per cap does not depend on the design.** At each image size the four designs differ by less than 0.2 ms. The figure shows their average: 3.4 ms at ~320 px and 9.7 ms at 641 px.
+
+<figure class="lead"><img src="docs/images/time-image-size.png" alt="Bell curves of the time per cap: 3.4 ms at about 320 px, 9.7 ms at 641 px" width="640"><figcaption>Time per cap at ~320 px and 641 px, with 35 good caps in the bank: normal curves from the mean and standard deviation of all caps of the four designs, as the share of caps per 0.1 ms.</figcaption></figure>
 
 ### How many good caps are needed
 
-Few good caps are enough for the simple designs. The bank was built from 5, 10 and 35 good caps of each design, at 641 px, averaged over the same 5 splits:
+Few good caps are enough for the simple designs. The bank was built from 5, 10 and 35 good caps of each design, at 641 px, averaged over the same 5 splits, with the mean time per cap in brackets:
 
 | Cap | 5 good caps | 10 good caps | 35 good caps |
 |---|---|---|---|
-| Custom Font Text | AUROC 0.868 | AUROC 0.875 | AUROC 0.876 |
-| Man Silhouette | AUROC 0.894 | AUROC 0.897 | AUROC 0.897 |
-| Bear on Bicycle | AUROC 0.791 | AUROC 0.812 | AUROC 0.825 |
-| Jägermeister | AUROC 0.682 | AUROC 0.743 | AUROC 0.769 |
-| **Average** | **AUROC 0.809** | **AUROC 0.832** | **AUROC 0.842** |
+| Custom Font Text | AUROC 0.868 (7.9 ms) | AUROC 0.875 (8.2 ms) | AUROC 0.876 (9.6 ms) |
+| Man Silhouette | AUROC 0.894 (8.2 ms) | AUROC 0.897 (8.2 ms) | AUROC 0.897 (9.7 ms) |
+| Bear on Bicycle | AUROC 0.791 (8.0 ms) | AUROC 0.812 (8.2 ms) | AUROC 0.825 (9.6 ms) |
+| Jägermeister | AUROC 0.682 (8.1 ms) | AUROC 0.743 (8.2 ms) | AUROC 0.769 (9.7 ms) |
+| **Average** | **AUROC 0.809 (8.0 ms)** | **AUROC 0.832 (8.2 ms)** | **AUROC 0.842 (9.7 ms)** |
 
-On the simple designs, 5 or 10 good caps give about the same AUROC as 35. Bear on Bicycle and Jägermeister, the most intricate prints, still gain from more caps. A larger bank also takes longer to search: on average 8.5 ms per cap with 5 good caps and 10.2 ms with 35.
+On the simple designs, 5 or 10 good caps give about the same AUROC as 35. Bear on Bicycle and Jägermeister, the most intricate prints, still gain from more caps. A larger bank also takes longer to search: on average 8.0 ms per cap with 5 good caps, 8.2 ms with 10 and 9.7 ms with 35.
+
+<figure class="lead"><img src="docs/images/time-good-caps.png" alt="Bell curves of the time per cap: 8.0 ms with 5 good caps, 8.2 ms with 10, 9.7 ms with 35" width="640"><figcaption>Time per cap by number of good caps in the bank, 641 px: normal curves from the mean and standard deviation of all caps of the four designs, as the share of caps per 0.1 ms.</figcaption></figure>
 
 
 ## 8. The threshold
@@ -168,7 +190,7 @@ The threshold turns the ranking into pass or reject. It is the one value of the 
 
 **What the score means.** The score has no unit: it is a distance measured on the 1,536 numbers that describe a tile. 0 would mean every tile of the cap has an exact copy among the good tiles. Good caps never score 0, because each has its own small flaws, so good caps score in a range above 0 and defective caps mostly higher; the threshold is set between the two. V5 shows the score rescaled so that the threshold is 50.
 
-**There is always a gray zone.** Every cap has some small flaw, so by the nature of this method the scores of good and defective caps overlap in the middle; by visual assessment, about 10% of the caps in this research fell into it. For example, a good cap and a defective cap can score almost the same. With the threshold at 1.90, the good custom printed font cap below (1.87) passes and the scratched one (1.92) is rejected. At 1.93 the scratch would pass; at 1.86 the good cap would be rejected. The good cap is not flawless either: its heat map shows a small spot at the top left.
+**There is always a gray zone.** Every cap has some small flaw, so by the nature of this method the scores of good caps and of caps with slight defects overlap in the middle; clear defects score well above it. For example, a good cap and a defective cap can score almost the same. With the threshold at 1.90, the good custom printed font cap below (1.87) passes and the scratched one (1.92) is rejected. At 1.93 the scratch would pass; at 1.86 the good cap would be rejected. The good cap is not flawless either: its heat map shows a small spot at the top left.
 
 <div class="gallery">
 <figure><img src="docs/images/ok.png" alt="Good cap, score 1.87"><figcaption><b>Good cap</b> · score 1.87 · passes<br>A small spot at the top left, below the threshold.</figcaption></figure>
@@ -269,7 +291,7 @@ V5 ran all 8,005 caps, at 2,000 caps per minute:
 
 <figure class="lead"><img src="docs/images/v5-neuron-duration-30ms.png" alt="V5 histogram of the Neuron duration of 8,005 caps, average 11.02 ms" width="600"><figcaption>V5's histogram of the Neuron duration of all 8,005 caps.</figcaption></figure>
 
-The model built on the line is as fast in V5 as PyTorch was in the sandbox (10.9 ms for Jägermeister in section 7), and within the 10–15 ms the line allows. Two of the 8,005 caps took longer than 42 ms, the longest 208 ms.
+The average of 11.02 ms is within the 10–15 ms the line allows, and about 15–20% more per cap than in the sandbox ([section 7](#7-results)). Why V5 is slower is not fully clear: possible causes are that V5 runs the ONNX model instead of PyTorch, and that the rest of V5 runs on the same PC at the same time; neither was measured separately. The speed in V5 was not measured for every design: in the sandbox all four designs take the same time, and V5 stays close to the sandbox. Two of the 8,005 caps took longer than 42 ms, the longest 208 ms.
 
 ### 10.4 One setting on the line PC
 
@@ -279,13 +301,15 @@ By default the graphics card lowers its clock when it has little to do, and the 
 
 ## 11. Limitations
 
-**Threshold.** The line between OK and NOK cannot be tested offline: there is no objective reference, only one person's strict sorting ([section 8](#8-the-threshold)). The threshold can only be set, and checked, on the line, against what the customer counts as a defect.
+**Threshold.** The line between OK and NOK cannot be tested offline: there is no objective reference, only the author's strict sorting ([section 8](#8-the-threshold)). The threshold can only be set, and checked, on the line, against what the customer counts as a defect.
 
 **Teaching.** The model takes whatever the operator teaches as good. If the operator teaches defective caps, their defects go into the memory bank as normal tiles, and the same kind of defect is no longer rejected. Even one taught cap with a mild defect can ruin the model, so the operator has to select good caps only.
 
 **Alignment.** Every cap has to be turned upright by V5, and the pattern matcher is not perfect. A taught cap turned to the wrong angle still goes into the bank as good: the bank then holds tile fingerprints that are not normal, and a cap that resembles them is no longer far enough from the bank to be rejected.
 
 **Same position for every image.** The cap has to sit at the same position and size in every image, so that the mask covers the same area. The preprocessing in V5 has to be set up well. On more complex, colourful designs, the Pattern Matcher that turns the caps upright is also too slow: 17.7 ms on average and up to 40.6 ms, as long as PatchCore itself. A faster way to turn the caps, not yet in V5, is in [Appendix A](#appendix-a-turning-caps-upright).
+
+**Generated test images.** Three of the four defect types were tested only on images generated by Google Gemini ([section 5](#5-from-heat-map-to-decision)). Whether generated images can test a solution like this reliably is an open question. Images made by generative models may carry a faint pattern that the human eye cannot see but a model can. PatchCore flags anything that does not look like the good caps, so it could reject a generated cap partly because of this pattern and not only because of its defect. In the examples of section 5 the heat maps mark the defect, which suggests that the model reacts mainly to the defect, but a faint pattern could still raise the score a little. The bachelor thesis that follows this project will take this question up.
 
 ## 12. System Demonstration at the IMD innovation room
 
@@ -317,6 +341,7 @@ Being able to do this research at IMD was a truly great experience. The engineer
 3. <a id="ref-3"></a>P. Bergmann, M. Fauser, D. Sattlegger, C. Steger. *MVTec AD: A Comprehensive Real-World Dataset for Unsupervised Anomaly Detection.* CVPR 2019. [doi:10.1109/CVPR.2019.00982](https://doi.org/10.1109/CVPR.2019.00982)
 4. <a id="ref-4"></a>O. Sener, S. Savarese. *Active Learning for Convolutional Neural Networks: A Core-Set Approach.* ICLR 2018. [arXiv:1708.00489](https://arxiv.org/abs/1708.00489)
 5. <a id="ref-5"></a>J. Deng, W. Dong, R. Socher, L.-J. Li, K. Li, L. Fei-Fei. *ImageNet: A Large-Scale Hierarchical Image Database.* CVPR 2009. [doi:10.1109/CVPR.2009.5206848](https://doi.org/10.1109/CVPR.2009.5206848)
+6. <a id="ref-6"></a>K. He, X. Zhang, S. Ren, J. Sun. *Deep Residual Learning for Image Recognition.* CVPR 2016. [doi:10.1109/CVPR.2016.90](https://doi.org/10.1109/CVPR.2016.90)
 
 ## Appendix A. Turning caps upright
 
@@ -328,7 +353,7 @@ The test: skip `PATTERN_MATCHER` and `ROTATE`, and give PatchCore the caps at th
 
 | Jägermeister bank | 5 good caps | 10 good caps | 35 good caps |
 |---|---|---|---|
-| Caps turned upright | AUROC 0.682 | AUROC 0.733 | AUROC 0.784 |
+| Caps turned upright | AUROC 0.682 | AUROC 0.743 | AUROC 0.769 |
 | Caps as they come | AUROC 0.474 | AUROC 0.481 | AUROC 0.476 |
 | Each cap turned every 15° (×24) | AUROC 0.528 | AUROC 0.515 | AUROC 0.577 |
 | Each cap turned every 5° (×72) | AUROC 0.525 | AUROC 0.520 | – |
