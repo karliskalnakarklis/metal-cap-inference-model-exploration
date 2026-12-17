@@ -24,6 +24,16 @@ alu-cans/
 
 0017 is not in align.py's datasets yet.
 
+## fft_rotation.onnx
+
+| | Name | Type and shape | What it is |
+|---|---|---|---|
+| Input | `images` | float32 [1, 3, 320, 320] | the can, values 0–1, outer 5 px black |
+| Input | `reference` | float32 [1, 3, 320, 320] | the reference can, prepared the same way |
+| Output | `result` | float32 [1, 1, 3] | angle of `images` against `reference` in deg (0–360, counter-clockwise), score of that angle, score of the next best quarter turn |
+
+align.py prepares both inputs the same way: the 1500 px crop around the can, minus the average can (divided by it for 0023), its rings removed, the median across the ring at each angle, only the dataset's ring kept, scaled to 320 px, gray in all 3 channels. The can is then turned back by the angle (clockwise) to match the reference.
+
 ## Requirements
 
 A CUDA GPU and Python 3.12 with these packages (the versions it runs with):
