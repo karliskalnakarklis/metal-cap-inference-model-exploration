@@ -1,7 +1,8 @@
 .venv/
 
-# alu can images, too large for git
-data/alu-cans-rotation/
+# alu can images, too large for git, and the copy of the rotation ONNX next to them
+src/rotation-onnx/alu-cans/data/
+src/rotation-onnx/alu-cans/fft_rotation.onnx
 
 # split copies of the images (rebuild with src/common/split_data.py)
 src/training-data/*/train/

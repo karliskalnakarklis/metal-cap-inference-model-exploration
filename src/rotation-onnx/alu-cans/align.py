@@ -1,10 +1,11 @@
 """FFT rotation on alu cans. In each dataset every can, OK and NOK, is turned to one reference can.
 
-The FFT is ../models/fft_rotation.onnx, the file that goes to V5, run by ONNX Runtime. Every image step runs on the GPU.
+The FFT is fft_rotation.onnx, the file that goes to V5, run by ONNX Runtime. Every image step runs on the GPU.
 Each can goes through these steps.
 
   1. Find the can. A circle is fitted to the bright ring around the opening.
-  2. Line the cans up. Each can is shifted onto the average can, to a fraction of a pixel.
+  2. Line the cans up. Each can is shifted onto the average can, to a fraction of a pixel. Then all are shifted so
+     that the average can's own centre is the centre they are turned about.
   3. Crop a CROP px square around it.
   4. Subtract the average can, or divide by it if the dataset says divide.
   5. Subtract the can's own rings: the mean at each radius and the first WAVES waves around each circle. Then keep at
@@ -16,44 +17,14 @@ Each can goes through these steps.
 
 The reference goes through steps 1 to 7 too. The datasets, their reference and ring are set in DATASETS below.
 
-Why step 4. The average can is the mean crop of the first AVERAGE_CANS OK cans. The print is at a different angle on
-every can, so it averages out. What is left is what every image has at the same place: the rings, the lighting, the
-camera.
-Without step 4 the FFT matches on those and finds 0 deg for almost every can.
-
-Why step 2. Step 4 only removes the rings if every can sits at exactly the same place. The circle fit of step 1 is up
-to about 10 px off. On a bright ring (0003's white shoulder) that leaves half-moons along its edges, and the FFT
-matches on those instead of the print.
-
-Why step 5. Step 4 only cancels the rings of a can that matches the average in size and brightness. Many NOK cans do
-not. On 0018 the rings left over then outweigh the print, and the FFT finds a wrong angle. The mean at each radius is
-everything that is round, so subtracting it removes the rings of every can and keeps the print.
-
-Why the waves in step 5. On 0010 the only thing that turns with the can is one thin dark line. Arcs along the ring's
-edges and a wide shading arc stay where they are in the camera image on every can. The FFT's last step weighs them as
-much as the line, so it picks the quarter turn that turns the can least: the line ends a quarter or a half turn off.
-The arcs change slowly around the circle, the line does not. Subtracting the first waves removes the arcs only.
-
-Why the median in step 5. On 0010's NOK cans scratches outweigh the line: they are long and bright, and the FFT weighs
-every frequency the same. A short scratch that points out from the centre even looks like the line. The line crosses
-the whole ring, a scratch only part of it. The median over the radius at each angle keeps the line and drops the
-scratch.
-
-Why step 6. After step 4 the edges of the rings still leave thin bright or dark arcs. On 0003 the outer edge of the
-white shoulder does, and the FFT matches on that arc instead of the bar. The ring keeps only the white shoulder.
-On 0018 it keeps only the printed shoulder.
-
-Why the contrast in step 7. The FFT's last step divides by the size of each frequency plus 1e-3. On a dark can with a
-faint print (0010) most frequencies are smaller than that 1e-3, so the step stops working the way it does on a bright
-can (0003), and the FFT often picks the wrong quarter turn. Setting every can to the same contrast avoids that.
-
 usage: python align.py          all datasets
        python align.py 0003     only the datasets named
-needs a CUDA GPU, onnxruntime-gpu and ../models/fft_rotation.onnx (python ../export_onnx.py builds it).
+needs a CUDA GPU, torch, onnxruntime-gpu, pillow and numpy. Everything else is in this folder: the can images in data/
+and fft_rotation.onnx (a copy of ../models/fft_rotation.onnx, which python ../export_onnx.py builds).
 writes for viewer.py, per dataset, all at once when the dataset is done (a stopped run leaves the last results):
   results/<dataset>/alignment.json     the reference, and each turned can's angle and score, OK and NOK
-  results/<dataset>/reference.jpg      the reference crop
-  results/<dataset>/ok/<id>.jpg        each OK can's crop, turned back by the angle FFT found
+  results/<dataset>/reference.jpg      the reference can, out to its outer rim (the dataset's view)
+  results/<dataset>/ok/<id>.jpg        each OK can the same, turned back by the angle FFT found
   results/<dataset>/nok/<id>.jpg       the same for each NOK can
   results/datasets.json                the names in DATASETS, for the viewer's switch
 """
@@ -70,37 +41,41 @@ import onnxruntime as ort   # after torch: torch loads the CUDA libraries that O
 from PIL import Image
 
 HERE = Path(__file__).resolve().parent
-MODEL = HERE.parent / "models" / "fft_rotation.onnx"   # The file that goes to V5. Built by ../export_onnx.py.
+MODEL = HERE / "fft_rotation.onnx"   # The file that goes to V5. A copy of ../models/fft_rotation.onnx.
 DEVICE = "cuda"
-ALU = HERE.parents[2] / "data" / "alu-cans-rotation"
+ALU = HERE / "data"   # The can images, one folder per dataset.
 DATASETS = {
     "0018": dict(ok=ALU / "0018/53x173_TR01_L10000/OK", nok=ALU / "0018/53x173_TR01_L10000/NOK",
-                 reference="000377.bmp", ring=(370, 570)),
-    "0003": dict(ok=ALU / "0003/good", nok=ALU / "0003/bad", reference="000000.bmp", ring=(385, 495)),
+                 reference="000377.bmp", ring=(370, 570), view=1120),
+    "0003": dict(ok=ALU / "0003/good", nok=ALU / "0003/bad", reference="000000.bmp", ring=(385, 495),
+                 view=1120),
     "0010": dict(ok=ALU / "0010/53x202_PL31R_L10000/OK", nok=ALU / "0010/53x202_PL31R_L10000/NOK",
-                 reference="000187.bmp", ring=(370, 575)),
+                 reference="000187.bmp", ring=(370, 575), view=1120),
     "0014": dict(ok=ALU / "0014/45x150_OGIVR10_L8000_2/OK", nok=ALU / "0014/45x150_OGIVR10_L8000_2/NOK",
-                 reference="000000.bmp", ring=(300, 415)),
+                 reference="000000.bmp", ring=(300, 415), view=980),
     "0016": dict(ok=ALU / "0016/50x156_OGIVR10_L9000/OK", nok=ALU / "0016/50x156_OGIVR10_L9000/NOK",
-                 reference="000064.bmp", ring=(330, 470)),
+                 reference="000064.bmp", ring=(330, 470), view=1020),
     "0023": dict(ok=ALU / "0023/50x190_BDF02R20_L9000_2/OK", nok=ALU / "0023/50x190_BDF02R20_L9000_2/NOK",
-                 reference="001144.bmp", ring=(320, 720), divide=True),
+                 reference="001144.bmp", ring=(320, 720), view=1020, divide=True),
 }
 # ok, nok: folders of OK and NOK cans, subfolders included. reference: a file in ok.
 # divide (optional, default False): step 4 divides by the average can instead of subtracting it. For lighting that is
 #   brighter on one side, like 0023's: it makes the print as strong on the dim side as on the bright side.
 # ring: steps 5 and 6. (inner, outer) radius in px of the crop. The FFT only sees the can between them.
+# view: radius in px of the images saved for viewer.py, about 80 px outside the can's outer rim. Where it leaves the
+#   camera image (the top and bottom of 0018, 0003 and 0010) the saved image is black.
 CROP = 1500            # px. The printed shoulder and the groove around it, not the outer rim.
 AVERAGE_CANS = 100     # The first this many OK cans of each dataset (by file name) make the average. All are turned.
 LINE_UP_PASSES = 3     # Step 2: each pass shifts every can onto the average and rebuilds the average.
+CENTRE_SEARCH = 50     # px. Step 2: how far from the crop's centre the average can's centre is looked for.
 MODEL_SIZE = 320       # V5 scales the crop to the model's image_size.
 MARGIN = 5             # Black border V5 puts around every model input.
-CONTRAST = 0.08        # Step 7: std of the model input inside the ring, in 0-1. About twice what 0003 has without it.
+CONTRAST = 0.08        # Step 7: std of the model input inside the ring, in 0-1.
 DARK = 10              # Step 4 with divide: the darkest average the can is divided by.
 WAVES = 8              # Step 5: waves 1 to this many around each circle are subtracted.
 RADIAL_ANGLES = 720    # Step 5: the median is taken at this many angles around the can.
 RADIAL_EDGE = 15       # px. Step 5: the median leaves out this much of the ring at each edge (its arcs).
-VIEW_SIZE = 512        # px of the images saved for viewer.py.
+VIEW_SIZE = 700        # px of the images saved for viewer.py.
 RESULTS = HERE / "results"
 
 
@@ -122,9 +97,8 @@ def fit_circle(x, y):
 def find_can(img, threshold=200, step=2, enough=1000):
     """Centre (cx, cy) of the can in an image.
     The bright ring around the opening is the brightest thing near the image centre. A circle is fitted to its pixels.
-    Three refits keep only pixels near the circle. That drops glints on the print.
-    On a dark image (96 of 0003's NOK cans) fewer than enough pixels pass threshold. Then the threshold is 80% of the
-    brightest pixels instead. Every OK can has at least 1800 pixels above 200."""
+    Three refits keep only pixels near the circle, which drops glints on the print.
+    On a dark image, where fewer than enough pixels pass threshold, the threshold is 80% of the brightest pixels."""
     g = img[::step, ::step]
     h, w = g.shape
     yy, xx = torch.meshgrid(torch.arange(h, device=DEVICE, dtype=torch.float64),
@@ -167,10 +141,11 @@ def average_can(images, centres, ids):
     return sum(crop(images[k], centres[k]) for k in ids) / len(ids)
 
 
-def shift_to(a, b, step=2):
+def shift_to(a, b, step=2, within=None):
     """(dx, dy) in px by which the can in crop a sits further right and down than in crop b.
     Phase correlation at half size with a round window. The peak is refined to a fraction of a pixel.
-    The cans are round, so only the shift matches, not the print's turn."""
+    The cans are round, so only the shift matches, not the print's turn.
+    within: only shifts up to this many px are looked at."""
     a, b = a[::step, ::step], b[::step, ::step]
     n = a.shape[0]
     yy, xx = torch.meshgrid(torch.arange(n, device=DEVICE) - n / 2, torch.arange(n, device=DEVICE) - n / 2,
@@ -178,7 +153,12 @@ def shift_to(a, b, step=2):
     window = torch.clamp((0.47 * n - torch.hypot(xx, yy)) / (0.06 * n), 0, 1)
     r = torch.fft.fft2((a - a.mean()) * window) * torch.fft.fft2((b - b.mean()) * window).conj()
     peak = torch.fft.ifft2(r / (r.abs() + 1e-6)).real
-    py, px = divmod(int(torch.argmax(peak)), n)
+    search = peak
+    if within is not None:
+        s = torch.arange(n, device=DEVICE)
+        s = torch.where(s > n / 2, s - n, s) * step                        # The shift of each row and column.
+        search = peak.masked_fill(torch.hypot(s[:, None].float(), s[None].float()) > within, -1)
+    py, px = divmod(int(torch.argmax(search)), n)
     # Only the peak and its 4 neighbours come back from the GPU.
     up, at, down = peak[[py - 1, py, (py + 1) % n], px].tolist()
     left, _, right = peak[py, [px - 1, px, (px + 1) % n]].tolist()
@@ -192,12 +172,18 @@ def shift_to(a, b, step=2):
 
 
 def line_up(images, centres, ids):
-    """Step 2. Moves every centre so its crop lines up with the average crop of the cans ids. Returns that average."""
+    """Step 2. Moves every centre so its crop lines up with the average crop of the cans ids, then moves all centres by
+    the same amount so that the average can's own centre lands on the crop's centre. Returns that average."""
     for _ in range(LINE_UP_PASSES):
         average = average_can(images, centres, ids)
         for k, img in images.items():
             dx, dy = shift_to(crop(img, centres[k]), average)
             centres[k] = (centres[k][0] + dx, centres[k][1] + dy)
+    average = average_can(images, centres, ids)
+    # The round average can matches its own half turn. The flip turns about pixel CROP / 2 - 0.5: shift = 2 * off + 1.
+    dx, dy = shift_to(average, torch.flip(average, (0, 1)), within=CENTRE_SEARCH)
+    for k in images:
+        centres[k] = (centres[k][0] + (dx - 1) / 2, centres[k][1] + (dy - 1) / 2)
     return average_can(images, centres, ids)
 
 
@@ -281,11 +267,11 @@ def model_input(taken, average, mask, d):
     return x.cpu().numpy()
 
 
-def turned_back(img, centre, angle):
-    """The can's crop turned by -angle about its centre (clockwise on screen).
-    Sampled from the whole image, so the corners are not black."""
+def turned_back(img, centre, angle, size=CROP):
+    """A size px square around the can, turned by -angle about its centre (clockwise on screen).
+    Sampled from the whole image. Black outside it."""
     a = math.radians(angle)
-    u = torch.arange(CROP, device=DEVICE, dtype=torch.float32) - CROP / 2
+    u = torch.arange(size, device=DEVICE, dtype=torch.float32) - size / 2
     v = u[:, None]
     # Pixel of the image that each pixel of the turned crop comes from.
     x = centre[0] + u * math.cos(a) + v * math.sin(a)
@@ -332,7 +318,7 @@ def align(name, model):
     average = line_up(images, centres, [p.stem for p in first])
 
     ref = ref_path.stem
-    save(crop(images[ref], centres[ref]), new / "reference.jpg")
+    save(turned_back(images[ref], centres[ref], 0, 2 * d["view"]), new / "reference.jpg")
     mask = ring_mask(d["ring"])
     reference = model_input(crop(images[ref], centres[ref]), average, mask, d)
     del images
@@ -353,7 +339,7 @@ def align(name, model):
             taken = crop(img, centre)
             x = model_input(taken, average, mask, d)
             angle, score, _ = model.run(None, {"images": x, "reference": reference})[0][0, 0].tolist()
-            save(turned_back(img, centre, angle), new / kind / f"{k}.jpg")
+            save(turned_back(img, centre, angle, 2 * d["view"]), new / kind / f"{k}.jpg")
             can = {"id": k, "angle": round(angle, 2), "score": round(score, 3)}
             if p.parent != d[kind]:
                 can["folder"] = p.parent.relative_to(d[kind]).as_posix()
@@ -371,7 +357,7 @@ def session(name):
     """ONNX Runtime on the GPU with MODEL."""
     path = MODEL
     if not path.is_file():
-        raise SystemExit(f"no {path}: run python ../export_onnx.py first")
+        raise SystemExit(f"no {path}: copy it from ../models (python ../export_onnx.py builds it)")
     model = ort.InferenceSession(str(path), providers=["CUDAExecutionProvider"])
     if model.get_providers()[0] != "CUDAExecutionProvider":
         raise SystemExit("ONNX Runtime can not use the GPU here: is onnxruntime-gpu installed?")

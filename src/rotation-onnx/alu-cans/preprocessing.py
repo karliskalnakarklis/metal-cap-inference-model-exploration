@@ -2,8 +2,6 @@
 
 The preprocessing is align.py's steps 1 to 7, with the same DATASETS, average can and reference. This script runs them
 again on the NOK cans and saves the image that goes into fft_rotation.onnx. Then it runs the FFT and turns the can.
-A wrong turn with a clean input points at the FFT. A wrong turn with an input full of rings, edges or a bad fit points
-at the preprocessing.
 
 The saved input is the 320 px model input with its contrast raised GAIN times around the middle gray. The same for every
 can and the reference, so they can be compared.
@@ -68,7 +66,7 @@ def run(name, model):
         x = A.model_input(taken, average, mask, d)
         angle, score, second = model.run(None, {"images": x, "reference": reference})[0][0, 0].tolist()
         save_input(x, new / "input" / f"{p.stem}.png")
-        A.save(A.turned_back(img, centre, angle), new / "turned" / f"{p.stem}.jpg")
+        A.save(A.turned_back(img, centre, angle, 2 * d["view"]), new / "turned" / f"{p.stem}.jpg")
         can = {"id": p.stem, "angle": round(angle, 2), "score": round(score, 3), "second": round(second, 3)}
         if p.parent != d["nok"]:
             can["folder"] = p.parent.relative_to(d["nok"]).as_posix()
