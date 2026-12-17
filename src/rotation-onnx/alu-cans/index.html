@@ -10,10 +10,12 @@
   aside { position: sticky; top: 24px; }
   h2 { font-size: 14px; margin: 16px 0 2px; }
   .data { color: #67717b; font-size: 12.5px; margin-bottom: 8px; word-break: break-all; }
-  #datasets { display: flex; border: 1px solid #d5dadf; border-radius: 8px; overflow: hidden; background: #fff; }
-  #datasets button { flex: 1; font: inherit; border: none; background: none; padding: 6px 10px; cursor: pointer; color: #67717b; }
-  #datasets button + button { border-left: 1px solid #d5dadf; }
-  #datasets button.on { background: #e4f4ef; color: #0e8a6f; font-weight: 600; }
+  select { width: 100%; font: inherit; padding: 6px 10px; border: 1px solid #d5dadf; border-radius: 8px; background: #fff; color: #1c2228; margin-bottom: 8px; cursor: pointer; }
+  .switch { display: flex; border: 1px solid #d5dadf; border-radius: 8px; overflow: hidden; background: #fff; }
+  .switch + .switch { margin-top: 8px; }
+  .switch button { flex: 1; font: inherit; border: none; background: none; padding: 6px 10px; cursor: pointer; color: #67717b; }
+  .switch button + button { border-left: 1px solid #d5dadf; }
+  .switch button.on { background: #e4f4ef; color: #0e8a6f; font-weight: 600; }
   img { width: 100%; aspect-ratio: 1; border-radius: 6px; background: #101214; display: block; }
   #cans { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
   .can { padding: 6px; border-radius: 8px; }
@@ -30,7 +32,8 @@
 <body>
 <main>
   <aside>
-    <div id="datasets"></div>
+    <select id="datasets" aria-label="Can type"></select>
+    <div class="switch" id="kinds"><button data-kind="ok">OK</button><button data-kind="nok">NOK</button></div>
     <h2 id="refTitle">Reference</h2>
     <div class="data" id="data"></div>
     <img id="refImg" alt="The reference can">
@@ -42,11 +45,12 @@
 <script>
 const $ = id => document.getElementById(id);
 const dlg = $("dlg");
-let dir = "", cans = [], current = 0;
+let name = "", kind = "ok", dir = "", data = null, cans = [], current = 0;
 
+// A can in a subfolder of the OK or NOK folder (like 0003's "score mark") shows that folder's name.
 const can = c => `
-  <div class="label"><b>${c.id}</b> · turned ${c.angle.toFixed(1)}°</div>
-  <img src="${dir}/turned/${c.id}.jpg" alt="${c.id} turned to the reference" loading="lazy">`;
+  <div class="label"><b>${c.id}</b>${c.folder ? ` · ${c.folder}` : ""} · turned ${c.angle.toFixed(1)}°</div>
+  <img src="${dir}/${kind}/${c.id}.jpg" alt="${c.id} turned to the reference" loading="lazy">`;
 
 function inspect(i) {
   current = (i + cans.length) % cans.length;
@@ -54,12 +58,19 @@ function inspect(i) {
   if (!dlg.open) dlg.showModal();
 }
 
-function show(name) {
+// name: the dataset. kind: "ok" or "nok". alignment.json is only fetched again when the dataset changes.
+function show(newName, newKind) {
+  const fetched = newName === name ? Promise.resolve(data)
+    : fetch(`results/${newName}/alignment.json`).then(r => r.ok ? r.json() : null);
+  name = newName;
+  kind = newKind;
   dir = `results/${name}`;
-  history.replaceState(null, "", `#${name}`);
-  document.querySelectorAll("#datasets button").forEach(b => b.classList.toggle("on", b.textContent === name));
-  fetch(`${dir}/alignment.json`).then(r => r.ok ? r.json() : null).then(d => {
-    if (!d) {
+  history.replaceState(null, "", `#${name}/${kind}`);
+  $("datasets").value = name;
+  document.querySelectorAll("#kinds button").forEach(b => b.classList.toggle("on", b.dataset.kind === kind));
+  fetched.then(d => {
+    data = d;
+    if (!d || !d[kind]) {
       cans = [];
       $("refTitle").textContent = "No results yet";
       $("data").textContent = "";
@@ -68,16 +79,17 @@ function show(name) {
         <code>python align.py ${name}</code>, then reload this page.</div>`;
       return;
     }
-    cans = d.cans;
+    cans = d[kind].cans;
     $("refTitle").textContent = `Reference ${d.reference}`;
-    $("data").textContent = `${d.data} · first ${d.cans.length} of ${d.cans_in_folder} cans`;
+    $("data").textContent = `${d[kind].data} · ${cans.length} cans`;
     $("refImg").src = `${dir}/reference.jpg`;
     $("cans").innerHTML = cans.map((c, i) => `<div class="can" data-i="${i}">${can(c)}</div>`).join("");
     window.scrollTo(0, 0);
   });
 }
 
-$("datasets").addEventListener("click", e => { if (e.target.tagName === "BUTTON") show(e.target.textContent); });
+$("datasets").addEventListener("change", e => show(e.target.value, kind));
+$("kinds").addEventListener("click", e => { if (e.target.tagName === "BUTTON") show(name, e.target.dataset.kind); });
 $("cans").addEventListener("click", e => {
   const el = e.target.closest(".can");
   if (el) inspect(+el.dataset.i);
@@ -89,9 +101,9 @@ document.addEventListener("keydown", e => {
 });
 
 fetch("results/datasets.json").then(r => r.json()).then(names => {
-  $("datasets").innerHTML = names.map(n => `<button>${n}</button>`).join("");
-  const wanted = location.hash.slice(1);
-  show(names.includes(wanted) ? wanted : names[0]);
+  $("datasets").innerHTML = names.map(n => `<option>${n}</option>`).join("");
+  const [wanted, wantedKind] = location.hash.slice(1).split("/");     // #0003/nok
+  show(names.includes(wanted) ? wanted : names[0], wantedKind === "nok" ? "nok" : "ok");
 });
 </script>
 </body>

@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FFT input of the NOK cans</title>
+<style>
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: #1c2228; background: #f5f6f7; }
+  main { display: grid; grid-template-columns: 300px 1fr; gap: 24px; padding: 24px; align-items: start; }
+  aside { position: sticky; top: 24px; }
+  h2 { font-size: 14px; margin: 16px 0 2px; }
+  .data { color: #67717b; font-size: 12.5px; margin-bottom: 8px; word-break: break-all; }
+  select { width: 100%; font: inherit; padding: 6px 10px; border: 1px solid #d5dadf; border-radius: 8px; background: #fff; color: #1c2228; margin-bottom: 8px; cursor: pointer; }
+  img { width: 100%; aspect-ratio: 1; border-radius: 6px; background: #101214; display: block; }
+  #cans { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 12px; }
+  .can { padding: 6px; border-radius: 8px; }
+  #cans .can { cursor: pointer; }
+  #cans .can:hover { background: #e6e9ec; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .label { color: #67717b; font-size: 12.5px; margin-bottom: 3px; }
+  .label b { color: #1c2228; }
+  .heads { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; color: #67717b; font-size: 12.5px; }
+  .empty { color: #67717b; padding: 6px; }
+  dialog { border: none; border-radius: 12px; padding: 10px; width: min(1300px, 96vw, 2 * (100vh - 110px)); outline: none; }
+  dialog::backdrop { background: rgba(20, 24, 28, .6); }
+  dialog .label { font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <aside>
+    <select id="datasets" aria-label="Can type"></select>
+    <h2 id="refTitle">Reference</h2>
+    <div class="data" id="data"></div>
+    <div class="label">Its FFT input</div>
+    <img id="refInput" alt="The reference's FFT input">
+    <div class="label" style="margin-top: 8px">The reference can</div>
+    <img id="refImg" alt="The reference can">
+  </aside>
+  <section>
+    <div class="heads" style="margin: 0 6px 6px"><div>FFT input, before the turn</div><div>Can turned by the FFT's angle</div></div>
+    <div id="cans"></div>
+  </section>
+</main>
+<!-- Click a can to see it large. Arrow keys step through the cans. Click or Escape closes. -->
+<dialog id="dlg"><div class="can" id="big"></div></dialog>
+<script>
+const $ = id => document.getElementById(id);
+const dlg = $("dlg");
+let dir = "", cans = [], current = 0;
+
+const can = (c, i) => `
+  <div class="label">${i + 1}. <b>${c.id}</b>${c.folder ? ` · ${c.folder}` : ""} · turned ${c.angle.toFixed(1)}°
+    · score ${c.score.toFixed(3)} (next ${c.second.toFixed(3)})</div>
+  <div class="pair">
+    <img src="${dir}/input/${c.id}.png" alt="${c.id} FFT input" loading="lazy">
+    <img src="${dir}/turned/${c.id}.jpg" alt="${c.id} turned" loading="lazy">
+  </div>`;
+
+function inspect(i) {
+  current = (i + cans.length) % cans.length;
+  $("big").innerHTML = can(cans[current], current);
+  if (!dlg.open) dlg.showModal();
+}
+
+function show(name) {
+  dir = `results/${name}/preprocessing`;
+  history.replaceState(null, "", `#${name}`);
+  $("datasets").value = name;
+  fetch(`${dir}/preprocessing.json`).then(r => r.ok ? r.json() : null).then(d => {
+    if (!d) {
+      cans = [];
+      $("refTitle").textContent = "No results yet";
+      $("data").textContent = "";
+      $("refInput").removeAttribute("src");
+      $("refImg").removeAttribute("src");
+      $("cans").innerHTML = `<div class="empty">Run <code>python preprocessing.py ${name}</code>, then reload.</div>`;
+      return;
+    }
+    cans = d.cans;
+    $("refTitle").textContent = `Reference ${d.reference}`;
+    $("data").textContent = `${d.data} · ${cans.length} NOK cans, lowest score first · ring ${d.ring ? d.ring.join("–") + " px" : "none"}`
+      + ` · FFT input contrast ×${d.gain}`;
+    $("refInput").src = `${dir}/reference.png`;
+    $("refImg").src = `results/${name}/reference.jpg`;
+    $("cans").innerHTML = cans.map((c, i) => `<div class="can" data-i="${i}">${can(c, i)}</div>`).join("");
+    window.scrollTo(0, 0);
+  });
+}
+
+$("datasets").addEventListener("change", e => show(e.target.value));
+$("cans").addEventListener("click", e => {
+  const el = e.target.closest(".can");
+  if (el) inspect(+el.dataset.i);
+});
+dlg.addEventListener("click", () => dlg.close());
+document.addEventListener("keydown", e => {
+  if (dlg.open && e.key === "ArrowLeft") inspect(current - 1);
+  if (dlg.open && e.key === "ArrowRight") inspect(current + 1);
+});
+
+fetch("results/datasets.json").then(r => r.json()).then(names => {
+  $("datasets").innerHTML = names.map(n => `<option>${n}</option>`).join("");
+  const wanted = location.hash.slice(1);
+  show(names.includes(wanted) ? wanted : names[0]);
+});
+</script>
+</body>
+</html>

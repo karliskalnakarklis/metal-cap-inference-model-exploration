@@ -1,9 +1,10 @@
-"""Web page for align.py's results. A switch between the datasets. The reference on the left. Each can turned to it,
-with the degrees it was turned.
+"""Web page for align.py's results. A dropdown of the datasets and a switch between OK and NOK cans. The reference on
+the left. Each can turned to it, with the degrees it was turned.
 
 It only shows what align.py wrote. It runs no FFT and turns no image. To change a reference, change it in align.py's
 DATASETS, run align.py again and reload the page.
-usage: python viewer.py [--port 8771]   then open http://127.0.0.1:8771
+It also serves preprocessing.html for preprocessing.py's results.
+usage: python viewer.py [--port 8771]   then open http://127.0.0.1:8771 or http://127.0.0.1:8771/preprocessing.html
 """
 import argparse
 from functools import partial
