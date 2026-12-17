@@ -7,8 +7,9 @@ Each can goes through these steps.
   2. Line the cans up. Each can is shifted onto the average can, to a fraction of a pixel.
   3. Crop a CROP px square around it.
   4. Subtract the average can, or divide by it if the dataset says divide.
-  5. Subtract the can's own rings: the mean at each radius.
-  6. Keep only the dataset's ring, if it has one. The rest is set to 0.
+  5. Subtract the can's own rings: the mean at each radius and the first WAVES waves around each circle. Then keep at
+     each angle only the median over the ring's radius.
+  6. Keep only the dataset's ring. The rest is set to 0.
   7. Scale to 320 px with the outer 5 px black. Same as V5's model input. The contrast is set to CONTRAST.
   8. fft_rotation.onnx(can, reference) gives the can's angle in deg, counter-clockwise.
   9. Turn the can back by that angle. Then it should look like the reference.
@@ -27,6 +28,16 @@ matches on those instead of the print.
 Why step 5. Step 4 only cancels the rings of a can that matches the average in size and brightness. Many NOK cans do
 not. On 0018 the rings left over then outweigh the print, and the FFT finds a wrong angle. The mean at each radius is
 everything that is round, so subtracting it removes the rings of every can and keeps the print.
+
+Why the waves in step 5. On 0010 the only thing that turns with the can is one thin dark line. Arcs along the ring's
+edges and a wide shading arc stay where they are in the camera image on every can. The FFT's last step weighs them as
+much as the line, so it picks the quarter turn that turns the can least: the line ends a quarter or a half turn off.
+The arcs change slowly around the circle, the line does not. Subtracting the first waves removes the arcs only.
+
+Why the median in step 5. On 0010's NOK cans scratches outweigh the line: they are long and bright, and the FFT weighs
+every frequency the same. A short scratch that points out from the centre even looks like the line. The line crosses
+the whole ring, a scratch only part of it. The median over the radius at each angle keeps the line and drops the
+scratch.
 
 Why step 6. After step 4 the edges of the rings still leave thin bright or dark arcs. On 0003 the outer edge of the
 white shoulder does, and the FFT matches on that arc instead of the bar. The ring keeps only the white shoulder.
@@ -78,7 +89,7 @@ DATASETS = {
 # ok, nok: folders of OK and NOK cans, subfolders included. reference: a file in ok.
 # divide (optional, default False): step 4 divides by the average can instead of subtracting it. For lighting that is
 #   brighter on one side, like 0023's: it makes the print as strong on the dim side as on the bright side.
-# ring: step 6. (inner, outer) radius in px of the crop. The FFT only sees the can between them. None: the whole crop.
+# ring: steps 5 and 6. (inner, outer) radius in px of the crop. The FFT only sees the can between them.
 CROP = 1500            # px. The printed shoulder and the groove around it, not the outer rim.
 AVERAGE_CANS = 100     # The first this many OK cans of each dataset (by file name) make the average. All are turned.
 LINE_UP_PASSES = 3     # Step 2: each pass shifts every can onto the average and rebuilds the average.
@@ -86,6 +97,9 @@ MODEL_SIZE = 320       # V5 scales the crop to the model's image_size.
 MARGIN = 5             # Black border V5 puts around every model input.
 CONTRAST = 0.08        # Step 7: std of the model input inside the ring, in 0-1. About twice what 0003 has without it.
 DARK = 10              # Step 4 with divide: the darkest average the can is divided by.
+WAVES = 8              # Step 5: waves 1 to this many around each circle are subtracted.
+RADIAL_ANGLES = 720    # Step 5: the median is taken at this many angles around the can.
+RADIAL_EDGE = 15       # px. Step 5: the median leaves out this much of the ring at each edge (its arcs).
 VIEW_SIZE = 512        # px of the images saved for viewer.py.
 RESULTS = HERE / "results"
 
@@ -196,19 +210,44 @@ def line_up_one(img, centre, average):
 
 
 def without_rings(img):
-    """Step 5. img [CROP, CROP] minus its mean at each radius, in 1 px steps from the crop's centre."""
+    """Step 5. img [CROP, CROP] minus its mean at each radius, in 1 px steps from the crop's centre. Also minus waves
+    1 to WAVES around each circle: the cos and sin of k times the angle, with their size at that radius."""
     yy, xx = torch.meshgrid(torch.arange(CROP, device=DEVICE) - (CROP - 1) / 2,
                             torch.arange(CROP, device=DEVICE) - (CROP - 1) / 2, indexing="ij")
     r = torch.hypot(xx, yy).round().long().ravel()
     n = int(r.max()) + 1
-    mean = torch.zeros(n, device=DEVICE).index_add_(0, r, img.ravel()) / torch.bincount(r, minlength=n)
-    return img - mean[r].reshape(CROP, CROP)
+    count = torch.bincount(r, minlength=n)
+    flat = img.ravel()
+    out = flat - (torch.zeros(n, device=DEVICE).index_add_(0, r, flat) / count)[r]
+    angle = torch.atan2(yy, xx).ravel()
+    for k in range(1, WAVES + 1):
+        for wave in (torch.cos(k * angle), torch.sin(k * angle)):
+            size = torch.zeros(n, device=DEVICE).index_add_(0, r, flat * wave) * 2 / count
+            out = out - size[r] * wave
+    return out.reshape(CROP, CROP)
+
+
+def radial_median(img, ring):
+    """Step 5. At each of RADIAL_ANGLES angles the median of img over the ring's radius, painted back over
+    every radius of the crop. A scratch covers only some of the radii, so it does not move the median."""
+    inner, outer = ring
+    a = (torch.arange(RADIAL_ANGLES, device=DEVICE) + 0.5) * 2 * math.pi / RADIAL_ANGLES
+    r = torch.arange(inner + RADIAL_EDGE, outer - RADIAL_EDGE + 1, device=DEVICE, dtype=torch.float32)
+    x = (CROP - 1) / 2 + r[None] * torch.cos(a)[:, None]                 # [angle, radius], counter-clockwise on screen
+    y = (CROP - 1) / 2 - r[None] * torch.sin(a)[:, None]
+    grid = torch.stack([(2 * x + 1) / CROP - 1, (2 * y + 1) / CROP - 1], -1)[None]
+    profile = F.grid_sample(img[None, None], grid, mode="bilinear", align_corners=False)[0, 0].median(1).values
+    yy, xx = torch.meshgrid(torch.arange(CROP, device=DEVICE) - (CROP - 1) / 2,
+                            torch.arange(CROP, device=DEVICE) - (CROP - 1) / 2, indexing="ij")
+    i = torch.atan2(-yy, xx) % (2 * math.pi) * RADIAL_ANGLES / (2 * math.pi) - 0.5   # angle of each pixel, in steps
+    i0 = torch.floor(i)
+    f = i - i0
+    i0 = i0.long() % RADIAL_ANGLES
+    return profile[i0] * (1 - f) + profile[(i0 + 1) % RADIAL_ANGLES] * f
 
 
 def ring_mask(ring, soft=8):
-    """Step 6. 1 between the ring's radii, 0 outside, a soft edge of soft px. All 1 if ring is None."""
-    if ring is None:
-        return torch.ones(CROP, CROP, device=DEVICE)
+    """Step 6. 1 between the ring's radii, 0 outside, a soft edge of soft px."""
     yy, xx = torch.meshgrid(torch.arange(CROP, device=DEVICE) - (CROP - 1) / 2,
                             torch.arange(CROP, device=DEVICE) - (CROP - 1) / 2, indexing="ij")
     r = torch.hypot(xx, yy)
@@ -221,19 +260,20 @@ def resize(img, size):
     return F.interpolate(img[None, None], size=(size, size), mode="bilinear", antialias=True, align_corners=False)[0, 0]
 
 
-def changed(taken, average, divide=False):
-    """Steps 4 and 5. Crop minus the average can, minus its own rings.
+def changed(taken, average, d):
+    """Steps 4 and 5. Crop minus the average can, minus its own rings, then the median over the ring's radius at each
+    angle. d: the dataset's entry in DATASETS.
     divide: step 4 divides by the average can instead. The change from the average in percent takes the place of the
     difference in gray levels. Where the average is darker than DARK it divides by DARK, so black areas add no noise."""
-    change = (taken / average.clamp(min=DARK) - 1) * 100 if divide else taken - average
-    return without_rings(change)
+    change = (taken / average.clamp(min=DARK) - 1) * 100 if d.get("divide", False) else taken - average
+    return radial_median(without_rings(change), d["ring"])
 
 
-def model_input(taken, average, mask, divide=False):
-    """Steps 4 to 7. changed() times the ring mask, as float32 [1, 3, 320, 320] numpy.
+def model_input(taken, average, mask, d):
+    """Steps 4 to 7. changed() times the ring mask, as float32 [1, 3, 320, 320] numpy. d: the dataset's DATASETS entry.
     Scaled to 320 px, outer 5 px black, gray in all 3 channels. 0.5 is added so the values sit around the middle of
     0-1 like a normal input. The FFT removes the mean anyway."""
-    c = changed(taken, average, divide) * mask
+    c = changed(taken, average, d) * mask
     c = c * (CONTRAST * 255 / (c[mask > 0.5].std() + 1e-6))
     small = resize(c / 255 + 0.5, MODEL_SIZE)
     x = torch.zeros(1, 3, MODEL_SIZE, MODEL_SIZE, device=DEVICE)
@@ -294,7 +334,7 @@ def align(name, model):
     ref = ref_path.stem
     save(crop(images[ref], centres[ref]), new / "reference.jpg")
     mask = ring_mask(d["ring"])
-    reference = model_input(crop(images[ref], centres[ref]), average, mask, d.get("divide", False))
+    reference = model_input(crop(images[ref], centres[ref]), average, mask, d)
     del images
 
     # Every can, read one at a time. The first AVERAGE_CANS OK cans keep their centres from line_up.
@@ -311,7 +351,7 @@ def align(name, model):
             known = kind == "ok" and k in centres
             centre = centres[k] if known else line_up_one(img, find_can(img), average)
             taken = crop(img, centre)
-            x = model_input(taken, average, mask, d.get("divide", False))
+            x = model_input(taken, average, mask, d)
             angle, score, _ = model.run(None, {"images": x, "reference": reference})[0][0, 0].tolist()
             save(turned_back(img, centre, angle), new / kind / f"{k}.jpg")
             can = {"id": k, "angle": round(angle, 2), "score": round(score, 3)}

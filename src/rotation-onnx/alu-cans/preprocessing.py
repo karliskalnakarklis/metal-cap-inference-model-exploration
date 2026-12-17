@@ -55,9 +55,8 @@ def run(name, model):
     average = A.line_up(images, centres, [p.stem for p in first])
     ref = ref_path.stem
     mask = A.ring_mask(d["ring"])
-    reference = A.model_input(A.crop(images[ref], centres[ref]), average, mask, d.get("divide", False))
+    reference = A.model_input(A.crop(images[ref], centres[ref]), average, mask, d)
     save_input(reference, new / "reference.png")
-    divide = d.get("divide", False)
     del images
 
     print(f"{name}: {len(nok)} NOK cans", flush=True)
@@ -66,7 +65,7 @@ def run(name, model):
         img = A.load(p)
         centre = A.line_up_one(img, A.find_can(img), average)
         taken = A.crop(img, centre)
-        x = A.model_input(taken, average, mask, divide)
+        x = A.model_input(taken, average, mask, d)
         angle, score, second = model.run(None, {"images": x, "reference": reference})[0][0, 0].tolist()
         save_input(x, new / "input" / f"{p.stem}.png")
         A.save(A.turned_back(img, centre, angle), new / "turned" / f"{p.stem}.jpg")
