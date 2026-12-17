@@ -26,3 +26,5 @@ src/production-deployable/models/
 src/rotation-onnx/models/
 # alu can alignment images (rebuild with src/rotation-onnx/alu-cans/align.py)
 src/rotation-onnx/alu-cans/results*/
+# zipped copies of folders, e.g. src/rotation-onnx/alu-cans.zip
+*.zip
